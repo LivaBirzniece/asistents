@@ -2,331 +2,35 @@ import cv2
 import math
 from pathlib import Path
 import tkinter as tk
-from tkinter import ttk
+import math
 import time
-import random
-from PIL import Image, ImageTk
+import tkinter as tk
+from tkinter import ttk
 
-TEST_MODE = True
+from config import *
 
-# Kameras iestatījumi
-CAMERA_INDEX = 0
-CONFIDENCE = 0.5
-PROMBUTNES_LIMITS = 15
-SHOW_CAMERA = True
+import sensori
+import algoritmi
+import indikatori
+import kamera
 
-BASE_DIR = Path(__file__).resolve().parent
+if not TEST_MODE:
+    import RPi.GPIO as GPIO
 
-kamera = None
-net = None
+
+# Klātbūtnes mainīgie
 klatbutne = None
-
 prombutnesSakums = None
 automatiskaPauze = False
 saglabataisLaiks = 0
 
-if not TEST_MODE:
-    import RPi.GPIO as GPIO
-    import spidev
-
-
-# Analogie sensori - MCP3008 kanāli
-GAISMA = 0
-SKANA = 1
-TEMPERATURA = 2
-
-# Digitālie sensori - BOARD numerācija
-DHT11 = 7
-BUTTON = 16
-
-ENCODER_CLK = 11
-ENCODER_DT = 13
-ENCODER_SW = 15
-
-# Indikatori
-BUZZER = 12
-LED_RED = 18
-LED_GREEN = 22
-
-# Mācību sesijas iestatījumi
-MACIBU_LAIKS = 25 * 60
-PAUZES_LAIKS = 5 * 60
-
+# Taimera mainīgie
 atlikusaisLaiks = MACIBU_LAIKS
 aktivs = False
 pauze = False
 
-def inicializetGPIO():
-    GPIO.setmode(GPIO.BOARD)
-
-    # Digitālās ieejas
-    GPIO.setup(BUTTON, GPIO.IN,
-               pull_up_down=GPIO.PUD_UP)
-
-    GPIO.setup(ENCODER_CLK, GPIO.IN,
-               pull_up_down=GPIO.PUD_UP)
-
-    GPIO.setup(ENCODER_DT, GPIO.IN,
-               pull_up_down=GPIO.PUD_UP)
-
-    GPIO.setup(ENCODER_SW, GPIO.IN,
-               pull_up_down=GPIO.PUD_UP)
-
-    # Digitālās izejas
-    GPIO.setup(BUZZER, GPIO.OUT, initial=GPIO.LOW)
-    GPIO.setup(LED_RED, GPIO.OUT, initial=GPIO.LOW)
-    GPIO.setup(LED_GREEN, GPIO.OUT, initial=GPIO.LOW)
-
-def inicializetKameru():
-    global kamera, net
-
-    net = cv2.dnn.readNetFromCaffe(
-        str(BASE_DIR / "deploy.prototxt"),
-        str(BASE_DIR / "mobilenet_iter_73000.caffemodel")
-    )
-
-    kamera = cv2.VideoCapture(0, cv2.CAP_DSHOW)
-
-    if kamera.isOpened():
-        print("Kamera veiksmigi atverta")
-    else:
-        print("Neizdevas atvert kameru")
-# ==========================================
-# MCP3008 ADC
-# ==========================================
-
-def read_analog_signal(channel):
-    spi = spidev.SpiDev()
-    spi.open(0, 0)
-    spi.max_speed_hz = 1000000
-
-    try:
-        cmd = [1, (8 + channel) << 4, 0]
-        response = spi.xfer2(cmd)
-
-        adc_out = ((response[1] & 3) << 8) + response[2]
-
-        return adc_out
-
-    finally:
-        spi.close()
-
-# Analogais gaismas sensors
-def nolasitGaismu():
-    if TEST_MODE:
-        return random.randint(200, 900)
-    
-    return read_analog_signal(GAISMA)
-
-
-# Analogais skaņas sensors
-def nolasitSkanu():
-    if TEST_MODE:
-        return random.randint(100, 800)
-
-    return read_analog_signal(SKANA)
-
-
-# Analogais temperatūras sensors
-def nolasitTemperaturu():
-    if TEST_MODE:
-        return round(random.uniform(18, 28), 1)
-
-    adc = read_analog_signal(TEMPERATURA)
-
-    # Vēl jāpievieno temperatūras
-    # pārveidošanas formula
-
-    return None
-
-
-# Digitālais mitruma sensors - DHT11
-def nolasitMitrumu():
-    if TEST_MODE:
-        return random.randint(30, 70)
-
-    # Vēl jāpievieno DHT11 bibliotēka
-    # un sensora nolasīšanas kods
-
-    return None
-
-
-# Kamera - cilvēka klātbūtnes noteikšana
-def noteiktKlatbutni():
-
-    if kamera is None or not kamera.isOpened():
-        print("Kamera nav atverta")
-        return None
-
-    ret, attels = kamera.read()
-
-    if not ret:
-        print("Neizdevas nolasit attelu")
-        return None
-
-    augstums, platums = attels.shape[:2]
-
-    blob = cv2.dnn.blobFromImage(
-        attels,
-        0.007843,
-        (300, 300),
-        (127.5, 127.5, 127.5)
-    )
-
-    net.setInput(blob)
-    detections = net.forward()
-
-    cilveks = False
-
-    for i in range(detections.shape[2]):
-
-        confidence = detections[0, 0, i, 2]
-        klase = int(detections[0, 0, i, 1])
-
-        if klase == 15 and confidence >= CONFIDENCE:
-
-            cilveks = True
-
-            x1 = int(detections[0, 0, i, 3] * platums)
-            y1 = int(detections[0, 0, i, 4] * augstums)
-            x2 = int(detections[0, 0, i, 5] * platums)
-            y2 = int(detections[0, 0, i, 6] * augstums)
-
-            cv2.rectangle(
-                attels,
-                (x1, y1),
-                (x2, y2),
-                (0, 255, 0),
-                2
-            )
-
-            cv2.putText(
-                attels,
-                f"Person: {confidence * 100:.1f}%",
-                (x1, max(y1 - 10, 20)),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.6,
-                (0, 255, 0),
-                2
-            )
-
-    # Kameras attēla attēlošana GUI
-    rgbAttels = cv2.cvtColor(
-        attels, cv2.COLOR_BGR2RGB
-    )
-
-    bilde = Image.fromarray(rgbAttels)
-    bilde = bilde.resize((640, 480))
-
-    foto = ImageTk.PhotoImage(bilde)
-
-    kamerasAttels.config(image=foto, text="")
-    kamerasAttels.image = foto
-
-    # Kameras statuss
-    if cilveks:
-        kamerasStatuss.config(
-            text="Cilvēks konstatēts",
-            fg="#4ade80"
-        )
-    else:
-        kamerasStatuss.config(
-            text="Cilvēks nav konstatēts",
-            fg="#f87171"
-        )
-
-    print("Kameras rezultats:", cilveks)
-
-    return cilveks
-# Visu sensoru datu nolasīšana
-def nolasitSensorus():
-    return {
-        "temperatura": nolasitTemperaturu(),
-        "mitrums": nolasitMitrumu(),
-        "gaisma": nolasitGaismu(),
-        "skana": nolasitSkanu(),
-        "klatbutne": klatbutne
-    }
-
-
-def analizetVidi(dati):
-
-    kvalitate = 100
-    ieteikumi = []
-
-    temperatura = dati["temperatura"]
-    mitrums = dati["mitrums"]
-    gaisma = dati["gaisma"]
-    skana = dati["skana"]
-
-    if None in (temperatura, mitrums, gaisma, skana):
-        return None, ["Nav pieejami visi sensoru dati"]
-
-    # Temperatūras pārbaude
-    if temperatura < 20:
-        kvalitate -= 25
-        ieteikumi.append("Telpā ir pārāk auksts")
-
-    elif temperatura > 24:
-        kvalitate -= 25
-        ieteikumi.append("Telpā ir pārāk silts")
-
-    # Gaisa mitruma pārbaude
-    if mitrums < 40:
-        kvalitate -= 25
-        ieteikumi.append("Gaiss ir pārāk sauss")
-
-    elif mitrums > 60:
-        kvalitate -= 25
-        ieteikumi.append("Pārāk augsts gaisa mitrums")
-
-    # Apgaismojuma pārbaude
-    if gaisma < 400:
-        kvalitate -= 25
-        ieteikumi.append("Uzlabot apgaismojumu")
-
-    # Trokšņa pārbaude
-    if skana > 600:
-        kvalitate -= 25
-        ieteikumi.append("Samazināt apkārtējo troksni")
-
-    return kvalitate, ieteikumi
-
-def vaditLED(kvalitate):
-
-    if TEST_MODE:
-        return
-
-    if kvalitate is None:
-        GPIO.output(LED_RED, False)
-        GPIO.output(LED_GREEN, False)
-
-    elif kvalitate >= 80:
-        GPIO.output(LED_GREEN, True)
-        GPIO.output(LED_RED, False)
-
-    elif kvalitate >= 60:
-        GPIO.output(LED_GREEN, True)
-        GPIO.output(LED_RED, True)
-
-    else:
-        GPIO.output(LED_GREEN, False)
-        GPIO.output(LED_RED, True)
-
-def skanasSignals():
-
-    if TEST_MODE:
-        logs.bell()
-        return
-
-    pwm = GPIO.PWM(BUZZER, 1000)
-    pwm.start(50)
-
-    logs.after(500, pwm.stop)
-
 taimeraUzdevums = None
 beiguLaiks = None
-
 
 def saktMacities():
     global automatiskaPauze, prombutnesSakums, atlikusaisLaiks, aktivs, pauze, beiguLaiks
@@ -411,7 +115,7 @@ def atjaunotTaimeri():
     if atlikusaisLaiks == 0:
 
         aktivs = False
-        skanasSignals()
+        indikatori.skanasSignals(logs)
 
         if pauze:
             statusLabel.config(text="Pauze pabeigta")
@@ -433,7 +137,7 @@ def parbauditKlatbutni():
     global saglabataisLaiks
     global aktivs, beiguLaiks
 
-    klatbutne = noteiktKlatbutni()
+    klatbutne = kamera.noteiktKlatbutni(kamerasAttels, kamerasStatuss)
 
     tagad = time.monotonic()
 
@@ -527,9 +231,9 @@ def parbauditKlatbutni():
 
 def atjaunotDatus():
 
-    dati = nolasitSensorus()
+    dati = sensori.nolasitSensorus(klatbutne)
 
-    kvalitate, ieteikumi = analizetVidi(dati)
+    kvalitate, ieteikumi = algoritmi.analizetVidi(dati)
 
     temperatura = dati["temperatura"]
     mitrums = dati["mitrums"]
@@ -590,7 +294,7 @@ def atjaunotDatus():
             )
         )
 
-    vaditLED(kvalitate)
+    indikatori.vaditLED(kvalitate)
 
     logs.after(5000, atjaunotDatus)
 
@@ -598,10 +302,7 @@ def aizvertProgrammu():
 
     apturetTaimeraUzdevumu()
 
-    if kamera is not None:
-        kamera.release()
-
-    cv2.destroyAllWindows()
+    kamera.aizvertKameru()
 
     if not TEST_MODE:
         GPIO.cleanup()
@@ -637,10 +338,8 @@ notebook.add(iestatijumiTab, text="Iestatījumi")
 logs.protocol(
     "WM_DELETE_WINDOW", aizvertProgrammu
 )
-
 if not TEST_MODE:
-    inicializetGPIO()
-
+    indikatori.inicializetIndikatorus()
 # TAIMERA PANELIS
 
 timerFrame = tk.Frame(parskatsTab, bg=PANEL)
@@ -844,7 +543,7 @@ tk.Label(
     fg=SECONDARY
 ).pack(pady=5)
 #---------------
-inicializetKameru()
+kamera.inicializetKameru()
 
 atjaunotDatus()
 
