@@ -40,3 +40,16 @@ def analizetVidi(dati):
         ieteikumi.append("Samazināt apkārtējo troksni")
 
     return kvalitate, ieteikumi
+
+# Datu izlīdzināšanas algoritms
+def izlidzinasana(a, b, delta=0.5):
+
+    if a is None:
+        return b
+
+    if b is None:
+        return a
+
+    c = b - (b - a) * delta
+
+    return c
