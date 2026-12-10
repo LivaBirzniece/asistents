@@ -16,6 +16,13 @@ SKANA = 1
 
 # MCP3008 Nr. 2
 TEMPERATURA = 0
+# NTC termistora parametri
+NTC_R0 = 10000
+NTC_BETA = 3950
+NTC_T0 = 298.15
+
+NTC_R_POT = 20000
+NTC_R_SERIES = 1500
 
 # Digitālie sensori
 DHT11 = 7
