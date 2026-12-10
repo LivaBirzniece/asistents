@@ -53,3 +53,18 @@ def izlidzinasana(a, b, delta=0.5):
     c = b - (b - a) * delta
 
     return c
+
+# Izejas signāla izstrāde pēc uzkrātām vērtībām
+def slidosaisVidejais(masivs, vertiba, n=5):
+
+    if vertiba is None:
+        return None
+
+    masivs.append(vertiba)
+
+    if len(masivs) > n:
+        masivs.pop(0)
+
+    videjais = sum(masivs) / len(masivs)
+
+    return videjais
