@@ -1,3 +1,5 @@
+from config import *
+
 def analizetVidi(dati):
 
     kvalitate = 100
@@ -68,3 +70,41 @@ def slidosaisVidejais(masivs, vertiba, n=5):
     videjais = sum(masivs) / len(masivs)
 
     return videjais
+
+# Kritisko vides apstākļu noteikšana
+def noteiktKritiskosApstaklus(dati):
+
+    problemas = []
+
+    temperatura = dati.get("temperatura")
+    mitrums = dati.get("mitrums")
+    gaisma = dati.get("gaisma")
+    skana = dati.get("skana")
+
+    if temperatura is not None:
+
+        if temperatura < KRITISKA_TEMP_MIN:
+            problemas.append("Zema temp.")
+
+        elif temperatura > KRITISKA_TEMP_MAX:
+            problemas.append("Augsta temp.")
+
+    if mitrums is not None:
+
+        if mitrums < KRITISKA_MITRUMS_MIN:
+            problemas.append("Sauss gaiss")
+
+        elif mitrums > KRITISKA_MITRUMS_MAX:
+            problemas.append("Augsts mitrums")
+
+    if gaisma is not None:
+
+        if gaisma < KRITISKA_GAISMA_MIN:
+            problemas.append("Parak tumss")
+
+    if skana is not None:
+
+        if skana > KRITISKA_SKANA_MAX:
+            problemas.append("Liels troksnis")
+
+    return problemas

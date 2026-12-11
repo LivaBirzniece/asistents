@@ -1,18 +1,22 @@
-import cv2
-import math
-from pathlib import Path
-import tkinter as tk
 import math
 import time
 import tkinter as tk
 from tkinter import ttk
-
+import db
+import threading
+import queue
 from config import *
 
 import sensori
 import algoritmi
 import indikatori
 import kamera
+import vadiba
+import izvelne
+import statistika
+import grafiki
+import gui
+import db
 
 if not TEST_MODE:
     import RPi.GPIO as GPIO
@@ -25,12 +29,272 @@ automatiskaPauze = False
 saglabataisLaiks = 0
 
 # Taimera mainīgie
-atlikusaisLaiks = MACIBU_LAIKS
+macibuIlgums = MACIBU_LAIKS
+pauzesIlgums = PAUZES_LAIKS
+
+atlikusaisLaiks = macibuIlgums
 aktivs = False
 pauze = False
 
 taimeraUzdevums = None
 beiguLaiks = None
+
+# Sensoru dati
+pedejieDati = {}
+pedejaKvalitate = None
+pedejieIeteikumi = []
+
+# Paziņojumi
+pazinojumaUzdevums = None
+
+# Datu apstrāde
+izlidzinatieDati = {}
+kvalitatesVesture = []
+
+# Fiziskā poga
+ieprieksejaPoga = False
+
+# Kritisko apstākļu uzskaite
+kritiskoMerijumuSkaits = {}
+pedejieBridinajumi = {}
+
+taimeraSkana = TAIMERA_SKANA
+videsBridinajumi = VIDES_BRIDINAJUMI
+bridinajumuSkana = BRIDINAJUMU_SKANA
+
+# Datubāzes uzdevumi
+dbUzdevumi = queue.Queue(maxsize=100)
+pedejaisDBMerijums = 0
+dbIestatijumi = queue.Queue()
+
+def raditPazinojumu(
+    pirmaRinda,
+    otraRinda,
+    ilgums=3000,
+    skana=False
+):
+    global pazinojumaUzdevums
+
+    if pazinojumaUzdevums is not None:
+        logs.after_cancel(pazinojumaUzdevums)
+
+    indikatori.pazinojumsAktivs = True
+
+    indikatori.raditLCD(
+        pirmaRinda,
+        otraRinda,
+        piespiedu=True
+    )
+
+    if aktivs:
+        indikatori.raditTM1637(atlikusaisLaiks)
+
+    if skana:
+        indikatori.skanasSignals(logs)
+
+    pazinojumaUzdevums = logs.after(
+        ilgums,
+        aizvertPazinojumu
+    )
+
+def pagarinatLaiku():
+    global beiguLaiks, atlikusaisLaiks
+    global pazinojumaUzdevums
+
+    if not aktivs or automatiskaPauze:
+        return
+
+    if beiguLaiks is None:
+        return
+
+    tagad = time.monotonic()
+
+    jaunaisLaiks = min(
+        5999,
+        max(0, beiguLaiks - tagad) + PAPILDU_LAIKS
+    )
+
+    beiguLaiks = tagad + jaunaisLaiks
+    atlikusaisLaiks = math.ceil(jaunaisLaiks)
+
+    if pazinojumaUzdevums is not None:
+        logs.after_cancel(pazinojumaUzdevums)
+
+    indikatori.pazinojumsAktivs = True
+
+    indikatori.raditLCD(
+        "+5 MINUTES",
+        "Laiks pagarinats",
+        piespiedu=True
+    )
+
+    indikatori.raditTM1637(atlikusaisLaiks)
+
+    pazinojumaUzdevums = logs.after(
+        2000, aizvertPazinojumu
+    )
+
+def aizvertPazinojumu():
+    global pazinojumaUzdevums
+
+    pazinojumaUzdevums = None
+    indikatori.pazinojumsAktivs = False
+
+    if izvelne.aktivaisSkats is None:
+        izvelne.raditIzvelni()
+
+    elif izvelne.aktivaisSkats == "Atlikusais laiks":
+        izvelne.raditTaimeri(
+            atlikusaisLaiks,
+            aktivs,
+            pauze,
+            automatiskaPauze
+        )
+
+    elif izvelne.aktivaisSkats in (
+        "Vertejums", "Ieteikumi"
+    ):
+        izvelne.raditVidesDatus(
+            pedejaKvalitate,
+            pedejieIeteikumi
+        )
+
+    elif izvelne.aktivaisSkats in (
+        "Macibu ilgums", "Pauzes ilgums"
+    ):
+        izvelne.raditIestatijumu()
+
+    elif izvelne.aktivaisSkats in izvelne.apakssadalas["Statistika"]:
+        izvelne.raditStatistiku()
+
+    else:
+        izvelne.raditSensoruDatus(pedejieDati)
+
+def parbauditPogu():
+    global ieprieksejaPoga
+
+    nospiesta = vadiba.nolasitPogu()
+
+    if nospiesta and not ieprieksejaPoga:
+        pagarinatLaiku()
+
+    ieprieksejaPoga = nospiesta
+
+    logs.after(50, parbauditPogu)
+
+ieprieksejaEncoderPoga = False
+
+
+def parbauditEncoder():
+    global ieprieksejaEncoderPoga
+    global macibuIlgums, pauzesIlgums
+
+    if indikatori.pazinojumsAktivs:
+        vadiba.nolasitRotaciju()
+        ieprieksejaEncoderPoga = vadiba.nolasitEncoderPogu()
+
+        logs.after(5, parbauditEncoder)
+        return
+
+    virziens = vadiba.nolasitRotaciju()
+
+    if virziens != 0:
+
+        if izvelne.aktivaisSkats is None:
+            izvelne.parvietoties(virziens)
+
+        elif izvelne.aktivaisSkats == "Ieteikumi":
+            izvelne.parslēgtIeteikumu(
+                virziens,
+                pedejaKvalitate,
+                pedejieIeteikumi
+            )
+
+        elif izvelne.aktivaisSkats in (
+            "Macibu ilgums", "Pauzes ilgums"
+        ):
+            izvelne.mainitIestatijumu(virziens)
+
+    nospiesta = vadiba.nolasitEncoderPogu()
+
+    if nospiesta and not ieprieksejaEncoderPoga:
+
+        if izvelne.aktivaisSkats is not None:
+
+            # Iestatījumu saglabāšana
+            if izvelne.aktivaisSkats == "Macibu ilgums":
+                macibuIlgums = izvelne.iestatijumaVertiba * 60
+                guiMacibuIlgums.set(str(macibuIlgums // 60))
+                nosutitDBIestatijumus()
+
+            elif izvelne.aktivaisSkats == "Pauzes ilgums":
+                pauzesIlgums = izvelne.iestatijumaVertiba * 60
+                guiPauzesIlgums.set(str(pauzesIlgums // 60))
+                nosutitDBIestatijumus()
+
+            izvelne.aizvertSkatu()
+
+        else:
+            izvele = izvelne.apstiprinatIzveli()
+
+            if izvele is not None:
+
+                # Sensoru dati
+                if izvelne.aktivaisLimenis == "Sensoru dati":
+                    izvelne.atvertSensoruSkatu(
+                        izvele, pedejieDati
+                    )
+
+                # Vides kvalitāte
+                elif izvelne.aktivaisLimenis == "Vides kvalitate":
+                    izvelne.atvertVidesSkatu(
+                        izvele,
+                        pedejaKvalitate,
+                        pedejieIeteikumi
+                    )
+
+                # Mācību sesija
+                elif izvelne.aktivaisLimenis == "Macibu sesija":
+
+                    if izvele == "Sakt macities":
+                        saktMacities()
+
+                    elif izvele == "Sakt pauzi":
+                        saktPauzi()
+
+                    elif izvele == "Apturet sesiju":
+                        apturetSesiju()
+
+                    izvelne.atvertTaimeraSkatu()
+
+                    izvelne.raditTaimeri(
+                        atlikusaisLaiks,
+                        aktivs,
+                        pauze,
+                        automatiskaPauze
+                    )
+
+                # Iestatījumi
+                elif izvelne.aktivaisLimenis == "Iestatijumi":
+
+                    if izvele == "Macibu ilgums":
+                        izvelne.atvertIestatijumu(
+                            izvele, macibuIlgums
+                        )
+
+                    elif izvele == "Pauzes ilgums":
+                        izvelne.atvertIestatijumu(
+                            izvele, pauzesIlgums
+                        )
+
+                elif izvelne.aktivaisLimenis == "Statistika":
+                    izvelne.atvertStatistikasSkatu(izvele)
+                else:
+                    print("Izvelets:", izvele)
+
+    ieprieksejaEncoderPoga = nospiesta
+
+    logs.after(5, parbauditEncoder)
 
 def saktMacities():
     global automatiskaPauze, prombutnesSakums, atlikusaisLaiks, aktivs, pauze, beiguLaiks
@@ -40,7 +304,7 @@ def saktMacities():
 
     apturetTaimeraUzdevumu()
 
-    atlikusaisLaiks = MACIBU_LAIKS
+    atlikusaisLaiks = macibuIlgums
     aktivs = True
     pauze = False
     beiguLaiks = time.monotonic() + atlikusaisLaiks
@@ -57,7 +321,7 @@ def saktPauzi():
 
     apturetTaimeraUzdevumu()
 
-    atlikusaisLaiks = PAUZES_LAIKS
+    atlikusaisLaiks = pauzesIlgums
     aktivs = True
     pauze = True
     beiguLaiks = time.monotonic() + atlikusaisLaiks
@@ -84,12 +348,12 @@ def apturetSesiju():
     apturetTaimeraUzdevumu()
 
     aktivs = False
-    atlikusaisLaiks = MACIBU_LAIKS
+    atlikusaisLaiks = macibuIlgums
 
     statusLabel.config(text="Sesija apturēta")
 
     timerLabel.config(
-        text=f"{MACIBU_LAIKS // 60:02d}:00"
+        text=f"{macibuIlgums // 60:02d}:00"
     )
 
 
@@ -115,19 +379,81 @@ def atjaunotTaimeri():
     if atlikusaisLaiks == 0:
 
         aktivs = False
-        indikatori.skanasSignals(logs)
 
         if pauze:
+
             statusLabel.config(text="Pauze pabeigta")
+
+            raditPazinojumu(
+                "Pauze beigusies",
+                "Laiks macities!",
+                skana=taimeraSkana
+            )
+
         else:
+
             statusLabel.config(text="Laiks atpūtai!")
+
+            statistika.pabeigtSesiju()
+
             saktPauzi()
+
+            raditPazinojumu(
+                "Macibas beidzas",
+                "Laiks atpusties",
+                skana=taimeraSkana
+            )
 
         return
 
     taimeraUzdevums = logs.after(
         200, atjaunotTaimeri
     )
+def atjaunotGUIStatistiku():
+
+    dati = statistika.iegutStatistiku()
+
+    statMacibuLaiks.config(
+        text=statistika.formatetLaiku(
+            dati["macibuLaiks"]
+        )
+    )
+
+    statPauzuLaiks.config(
+        text=statistika.formatetLaiku(
+            dati["pauzuLaiks"]
+        )
+    )
+
+    statSesijuSkaits.config(
+        text=str(dati["sesijuSkaits"])
+    )
+
+def atjaunotLCDTaimeri():
+    statistika.atjaunotStatistiku(
+        aktivs,
+        pauze,
+        automatiskaPauze
+    )
+    izvelne.raditStatistiku()
+    atjaunotGUIStatistiku()
+    izvelne.raditTaimeri(
+        atlikusaisLaiks,
+        aktivs,
+        pauze,
+        automatiskaPauze
+    )
+
+    if aktivs and (
+        izvelne.aktivaisSkats != "Atlikusais laiks"
+        or indikatori.pazinojumsAktivs
+    ):
+        indikatori.raditTM1637(atlikusaisLaiks)
+
+    else:
+        indikatori.izslegtTM1637()
+
+    logs.after(1000, atjaunotLCDTaimeri)
 
 def parbauditKlatbutni():
 
@@ -229,11 +555,232 @@ def parbauditKlatbutni():
 
     logs.after(1000, parbauditKlatbutni)
 
+# Sensoru datu izlīdzināšana
+def apstradatDatus(dati):
+
+    apstradatieDati = dati.copy()
+
+    for sensors in ("temperatura", "mitrums",
+                    "gaisma", "skana"):
+
+        jaunais = dati.get(sensors)
+        ieprieksejais = izlidzinatieDati.get(sensors)
+
+        if jaunais is None:
+            apstradatieDati[sensors] = None
+            continue
+
+        vertiba = algoritmi.izlidzinasana(
+            ieprieksejais,
+            jaunais,
+            DELTA
+        )
+
+        izlidzinatieDati[sensors] = vertiba
+
+        apstradatieDati[sensors] = round(vertiba, 1)
+
+    return apstradatieDati
+
+def atjaunotGrafiku():
+
+    nosaukums = grafikaIzvele.get()
+
+    sensors = grafikuVeidi[nosaukums]
+
+    dati = statistika.iegutGrafikuDatus(sensors)
+
+    grafiki.zimetGrafiku(
+        grafikaCanvas,
+        dati,
+        nosaukums
+    )
+
+    if sensors == "kvalitate":
+        grafikaLegenda.config(
+            text="Pelēks: vides vērtējums | "
+                 "Zils: slīdošais vidējais"
+        )
+    else:
+        grafikaLegenda.config(
+            text="Pelēks: sākotnējie dati | "
+                 "Zils: izlīdzinātie dati"
+        )
+def atjaunotVidesStatistiku():
+
+    for sensors, nosaukums in statSensoruNosaukumi.items():
+
+        dati = statistika.iegutSensoruStatistiku(sensors)
+
+        kvalitate = statistika.iegutDatuKvalitati(sensors)
+
+        if dati is None:
+            minimums = "-"
+            videja = "-"
+            maksimums = "-"
+        else:
+            minimums = dati["min"]
+            videja = dati["videja"]
+            maksimums = dati["max"]
+
+        if kvalitate is None:
+            pieejamiba = "-"
+        else:
+            pieejamiba = f"{kvalitate}%"
+
+        statTabula.item(
+            sensors,
+            values=(
+                nosaukums,
+                minimums,
+                videja,
+                maksimums,
+                pieejamiba
+            )
+        )
+
+    # Vidējā vides kvalitāte
+    videjaKvalitate = statistika.iegutVidejoKvalitati()
+
+    if videjaKvalitate is None:
+        teksts = "-"
+    else:
+        teksts = f"{videjaKvalitate}%"
+
+    statVidejaKvalitate.config(
+        text=f"Vidējā vides kvalitāte: {teksts}"
+    )
+
+    # Mērījumu skaits
+    statMerijumuSkaits.config(
+        text=f"Mērījumu skaits: {statistika.merijumuSkaits}"
+    )
+
+    # Biežākā vides problēma
+    if statistika.problemuSkaits:
+
+        problema = max(
+            statistika.problemuSkaits,
+            key=statistika.problemuSkaits.get
+        )
+
+        skaits = statistika.problemuSkaits[problema]
+
+        statBiezakaProblema.config(
+            text=f"Biežākā problēma: {problema} ({skaits} reizes)"
+        )
+
+    else:
+        statBiezakaProblema.config(
+            text="Biežākā problēma: nav konstatēta"
+        )
+
+def parbauditKritiskosApstaklus(dati):
+    if not videsBridinajumi:
+        kritiskoMerijumuSkaits.clear()
+        return
+    
+    problemas = algoritmi.noteiktKritiskosApstaklus(dati)
+
+    tagad = time.monotonic()
+
+    # Atiestata skaitītājus problēmām,
+    # kuras vairs nepastāv
+    for problema in kritiskoMerijumuSkaits:
+
+        if problema not in problemas:
+            kritiskoMerijumuSkaits[problema] = 0
+
+    # Uzskaita secīgos kritiskos mērījumus
+    for problema in problemas:
+
+        kritiskoMerijumuSkaits[problema] = (
+            kritiskoMerijumuSkaits.get(problema, 0) + 1
+        )
+
+    # Netraucē jau aktīvu LCD paziņojumu
+    if indikatori.pazinojumsAktivs:
+        return
+
+    for problema in problemas:
+
+        skaits = kritiskoMerijumuSkaits[problema]
+
+        if skaits < KRITISKIE_MERIJUMI:
+            continue
+
+        pedejaisLaiks = pedejieBridinajumi.get(problema)
+
+        if pedejaisLaiks is not None:
+
+            if tagad - pedejaisLaiks < BRIDINAJUMA_INTERVALS:
+                continue
+
+        raditPazinojumu(
+            "BRIDINAJUMS!",
+            problema,
+            BRIDINAJUMA_ILGUMS,
+            skana=bridinajumuSkana
+        )
+
+        pedejieBridinajumi[problema] = tagad
+
+        statistika.registretBridinajumu(problema)
+        pievienotDBUzdevumu(
+            db.saglabatBridinajumu,
+            problema
+        )
+
+        break
+
 def atjaunotDatus():
+    global pedejaisDBMerijums
+    global pedejieDati
+    global pedejaKvalitate, pedejieIeteikumi
 
-    dati = sensori.nolasitSensorus(klatbutne)
+    # Sensoru datu nolasīšana
+    sakotnejieDati = sensori.nolasitSensorus(klatbutne)
 
+    # Datu izlīdzināšana
+    dati = apstradatDatus(sakotnejieDati)
+
+    parbauditKritiskosApstaklus(dati)
+
+    pedejieDati = dati
+
+    # Vides kvalitātes aprēķināšana
     kvalitate, ieteikumi = algoritmi.analizetVidi(dati)
+
+    pedejaKvalitate = kvalitate
+    pedejieIeteikumi = ieteikumi
+    # Sensoru datu nosūtīšana uz datubāzi
+    tagad = time.monotonic()
+
+    if DB_ENABLED and (
+        tagad - pedejaisDBMerijums >= DB_INTERVALS
+    ):
+
+        pievienotDBUzdevumu(
+            db.saglabatMerijumu,
+            dati.copy(),
+            kvalitate
+        )
+
+        pedejaisDBMerijums = tagad
+
+    statistika.uzkratSensoruDatus(
+    dati,
+    kvalitate,
+    ieteikumi
+    )
+    
+    # LCD atjaunošana
+    izvelne.raditSensoruDatus(pedejieDati)
+
+    izvelne.raditVidesDatus(
+        pedejaKvalitate,
+        pedejieIeteikumi
+    )
 
     temperatura = dati["temperatura"]
     mitrums = dati["mitrums"]
@@ -249,11 +796,11 @@ def atjaunotDatus():
     )
 
     gaismaLabel.config(
-        text=f'{dati["gaisma"]} / 1023'
+        text=f'{dati["gaisma"]} / 1023' if dati["gaisma"] is not None else "Nav datu"
     )
 
     skanaLabel.config(
-        text=f'{dati["skana"]} / 1023'
+        text=f'{dati["skana"]} / 1023' if dati["skana"] is not None else "Nav datu"
     )
 
     # Vides kvalitātes attēlošana
@@ -294,259 +841,325 @@ def atjaunotDatus():
             )
         )
 
-    indikatori.vaditLED(kvalitate)
+    # Slīdošais vidējais LED vadībai
+    videjaKvalitate = algoritmi.slidosaisVidejais(
+        kvalitatesVesture,
+        kvalitate,
+        VIDEJAIS_N
+    )
+
+    indikatori.vaditLED(videjaKvalitate)
+
+    statistika.uzkratGrafikuDatus(
+    sakotnejieDati,
+    dati,
+    kvalitate,
+    videjaKvalitate
+    )
+
+    atjaunotGrafiku()
+    atjaunotVidesStatistiku()
 
     logs.after(5000, atjaunotDatus)
-
+    
 def aizvertProgrammu():
 
     apturetTaimeraUzdevumu()
 
     kamera.aizvertKameru()
 
+    indikatori.notiritLCD()
+    indikatori.izslegtTM1637()
+
     if not TEST_MODE:
         GPIO.cleanup()
 
     logs.destroy()
 
+def saglabatGUIIestatijumus():
+
+    global macibuIlgums
+    global pauzesIlgums
+    global atlikusaisLaiks
+    global taimeraSkana
+    global videsBridinajumi
+    global bridinajumuSkana
+
+    try:
+
+        macibas = int(guiMacibuIlgums.get())
+        pauzes = int(guiPauzesIlgums.get())
+
+        if not (1 <= macibas <= 99):
+            raise ValueError
+
+        if not (1 <= pauzes <= 99):
+            raise ValueError
+
+        macibuIlgums = macibas * 60
+        pauzesIlgums = pauzes * 60
+        taimeraSkana = guiTaimeraSkana.get()
+        videsBridinajumi = guiVidesBridinajumi.get()
+        bridinajumuSkana = guiBridinajumuSkana.get()
+
+        if not aktivs and not automatiskaPauze:
+
+            atlikusaisLaiks = macibuIlgums
+
+            minutes = atlikusaisLaiks // 60
+            sekundes = atlikusaisLaiks % 60
+
+            timerLabel.config(
+                text=f"{minutes:02d}:{sekundes:02d}"
+            )
+
+        iestatijumuStatuss.config(
+            text="Iestatījumi saglabāti!",
+            fg="#4ade80"
+            
+        )
+        nosutitDBIestatijumus()
+    except ValueError:
+
+        iestatijumuStatuss.config(
+            text="Ievadi veselu skaitli no 1 līdz 99!",
+            fg="#ef4444"
+        )
+
+def datubazesDarbinieks():
+
+    db.inicializetDatubazi()
+
+    while True:
+
+        funkcija, argumenti = dbUzdevumi.get()
+
+        try:
+            funkcija(*argumenti)
+
+        except Exception as e:
+            print("Datubāzes kļūda:", e)
+
+        finally:
+            dbUzdevumi.task_done()
+
+
+def pievienotDBUzdevumu(funkcija, *argumenti):
+
+    if not DB_ENABLED:
+        return
+
+    try:
+        dbUzdevumi.put_nowait(
+            (funkcija, argumenti)
+        )
+
+    except queue.Full:
+        print("Datubāzes uzdevumu rinda pilna!")
+
+
+def inicializetDBPavedienu():
+
+    if not DB_ENABLED:
+        return
+
+    threading.Thread(
+        target=datubazesDarbinieks,
+        daemon=True
+    ).start()
+
+def nosutitDBIestatijumus():
+
+    pievienotDBUzdevumu(
+        db.saglabatIestatijumus,
+        macibuIlgums,
+        pauzesIlgums,
+        taimeraSkana,
+        videsBridinajumi,
+        bridinajumuSkana
+    )
+
+def sanemtDBIestatijumus():
+
+    dati = db.nolasitIestatijumus()
+
+    if dati is not None:
+        dbIestatijumi.put(dati)
+
+def parbauditDBIestatijumus():
+
+    if not DB_ENABLED:
+        return
+
+    pievienotDBUzdevumu(
+        sanemtDBIestatijumus
+    )
+
+    logs.after(
+        10000,
+        parbauditDBIestatijumus
+    )
+
+def pielietotDBIestatijumus():
+
+    global macibuIlgums
+    global pauzesIlgums
+    global taimeraSkana
+    global videsBridinajumi
+    global bridinajumuSkana
+    global atlikusaisLaiks
+
+    if not DB_ENABLED:
+        return
+
+    while not dbIestatijumi.empty():
+
+        dati = dbIestatijumi.get_nowait()
+
+        try:
+
+            jaunaisMacibuIlgums = int(
+                dati["macibu_ilgums"]
+            )
+
+            jaunaisPauzesIlgums = int(
+                dati["pauzes_ilgums"]
+            )
+
+            if not (
+                60 <= jaunaisMacibuIlgums <= 5940
+                and
+                60 <= jaunaisPauzesIlgums <= 5940
+            ):
+                continue
+
+            jaunieIestatijumi = (
+                jaunaisMacibuIlgums,
+                jaunaisPauzesIlgums,
+                bool(dati["taimera_skana"]),
+                bool(dati["vides_bridinajumi"]),
+                bool(dati["bridinajumu_skana"])
+            )
+
+            pasreizejieIestatijumi = (
+                macibuIlgums,
+                pauzesIlgums,
+                taimeraSkana,
+                videsBridinajumi,
+                bridinajumuSkana
+            )
+
+            if jaunieIestatijumi == pasreizejieIestatijumi:
+                continue
+
+            (
+                macibuIlgums,
+                pauzesIlgums,
+                taimeraSkana,
+                videsBridinajumi,
+                bridinajumuSkana
+            ) = jaunieIestatijumi
+
+            guiMacibuIlgums.set(
+                str(macibuIlgums // 60)
+            )
+
+            guiPauzesIlgums.set(
+                str(pauzesIlgums // 60)
+            )
+
+            guiTaimeraSkana.set(taimeraSkana)
+
+            guiVidesBridinajumi.set(
+                videsBridinajumi
+            )
+
+            guiBridinajumuSkana.set(
+                bridinajumuSkana
+            )
+
+            if not aktivs and not automatiskaPauze:
+
+                atlikusaisLaiks = (
+                    pauzesIlgums if pauze
+                    else macibuIlgums
+                )
+
+                minutes = atlikusaisLaiks // 60
+                sekundes = atlikusaisLaiks % 60
+
+                timerLabel.config(
+                    text=f"{minutes:02d}:{sekundes:02d}"
+                )
+
+            print("Saņemti jauni DB iestatījumi!")
+
+        except (ValueError, TypeError, KeyError) as e:
+
+            print("Nederīgi DB iestatījumi:", e)
+
+    logs.after(500, pielietotDBIestatijumus)
 # GRAFISKĀ SASKARNE
-
-BG = "#111827"
-PANEL = "#1f2937"
-TEXT = "#f9fafb"
-SECONDARY = "#94a3b8"
-ACCENT = "#38bdf8"
-
-logs = tk.Tk()
-logs.title("Viedais mācību asistents")
-logs.geometry("850x790")
-logs.configure(bg=BG)
-# Programmas cilnes
-notebook = ttk.Notebook(logs)
-notebook.pack(fill="both", expand=True)
-
-parskatsTab = tk.Frame(notebook, bg=BG)
-kameraTab = tk.Frame(notebook, bg=BG)
-statistikaTab = tk.Frame(notebook, bg=BG)
-iestatijumiTab = tk.Frame(notebook, bg=BG)
-
-notebook.add(parskatsTab, text="Pārskats")
-notebook.add(kameraTab, text="Kamera")
-notebook.add(statistikaTab, text="Statistika")
-notebook.add(iestatijumiTab, text="Iestatījumi")
-
-logs.protocol(
-    "WM_DELETE_WINDOW", aizvertProgrammu
+ui = gui.izveidotGUI(
+    macibuIlgums, pauzesIlgums, saktMacities, saktPauzi,
+    apturetSesiju, saglabatGUIIestatijumus, atjaunotGrafiku, aizvertProgrammu
 )
+logs = ui.logs
+kameraLabel = ui.kameraLabel
+timerLabel = ui.timerLabel
+statusLabel = ui.statusLabel
+kvalitateLabel = ui.kvalitateLabel
+progress = ui.progress
+ieteikumiLabel = ui.ieteikumiLabel
+kamerasAttels = ui.kamerasAttels
+kamerasStatuss = ui.kamerasStatuss
+statVidejaKvalitate = ui.statVidejaKvalitate
+statMerijumuSkaits = ui.statMerijumuSkaits
+grafikuVeidi = ui.grafikuVeidi
+grafikaIzvele = ui.grafikaIzvele
+grafikaCanvas = ui.grafikaCanvas
+grafikaLegenda = ui.grafikaLegenda
+statTabula = ui.statTabula
+statSensoruNosaukumi = ui.statSensoruNosaukumi
+statBiezakaProblema = ui.statBiezakaProblema
+guiMacibuIlgums = ui.guiMacibuIlgums
+guiPauzesIlgums = ui.guiPauzesIlgums
+guiTaimeraSkana = ui.guiTaimeraSkana
+guiVidesBridinajumi = ui.guiVidesBridinajumi
+guiBridinajumuSkana = ui.guiBridinajumuSkana
+
+guiTaimeraSkana.set(taimeraSkana)
+guiVidesBridinajumi.set(videsBridinajumi)
+guiBridinajumuSkana.set(bridinajumuSkana)
+iestatijumuStatuss = ui.iestatijumuStatuss
+temperaturaLabel = ui.temperaturaLabel
+mitrumsLabel = ui.mitrumsLabel
+gaismaLabel = ui.gaismaLabel
+skanaLabel = ui.skanaLabel
+statMacibuLaiks = ui.statMacibuLaiks
+statPauzuLaiks = ui.statPauzuLaiks
+statSesijuSkaits = ui.statSesijuSkaits
+
 if not TEST_MODE:
     indikatori.inicializetIndikatorus()
-# TAIMERA PANELIS
 
-timerFrame = tk.Frame(parskatsTab, bg=PANEL)
-timerFrame.pack(fill="x", padx=25, pady=10)
-
-statusLabel = tk.Label(
-    timerFrame,
-    text="Sesija nav aktīva",
-    font=("Arial", 12),
-    bg=PANEL,
-    fg=SECONDARY
-)
-statusLabel.pack(pady=(10, 0))
-
-timerLabel = tk.Label(
-    timerFrame,
-    text="25:00",
-    font=("Arial", 42, "bold"),
-    bg=PANEL,
-    fg=TEXT
-)
-timerLabel.pack()
-
-buttonFrame = tk.Frame(timerFrame, bg=PANEL)
-buttonFrame.pack(pady=10)
-
-tk.Button(
-    buttonFrame,
-    text="Sākt mācīties",
-    command=saktMacities,
-    bg="#16a34a",
-    fg="white",
-    width=15
-).pack(side="left", padx=5)
-
-tk.Button(
-    buttonFrame,
-    text="Sākt pauzi",
-    command=saktPauzi,
-    bg="#2563eb",
-    fg="white",
-    width=15
-).pack(side="left", padx=5)
-
-tk.Button(
-    buttonFrame,
-    text="Apturēt",
-    command=apturetSesiju,
-    bg="#dc2626",
-    fg="white",
-    width=15
-).pack(side="left", padx=5)
-
-# SENSORU PANELIS
-
-sensorFrame = tk.Frame(parskatsTab, bg=BG)
-sensorFrame.pack(fill="x", padx=25, pady=10)
-
-sensorFrame.columnconfigure(0, weight=1)
-sensorFrame.columnconfigure(1, weight=1)
-
-
-def izveidotSensoruPaneli(nosaukums, rinda, kolonna):
-
-    panelis = tk.Frame(sensorFrame, bg=PANEL)
-
-    panelis.grid(
-        row=rinda,
-        column=kolonna,
-        padx=5,
-        pady=5,
-        sticky="nsew"
-    )
-
-    tk.Label(
-        panelis,
-        text=nosaukums,
-        font=("Arial", 11),
-        bg=PANEL,
-        fg=SECONDARY
-    ).pack(pady=(10, 0))
-
-    vertiba = tk.Label(
-        panelis,
-        text="--",
-        font=("Arial", 22, "bold"),
-        bg=PANEL,
-        fg=TEXT
-    )
-
-    vertiba.pack(pady=(5, 12))
-
-    return vertiba
-
-
-temperaturaLabel = izveidotSensoruPaneli(
-    "Temperatūra", 0, 0
-)
-
-mitrumsLabel = izveidotSensoruPaneli(
-    "Gaisa mitrums", 0, 1
-)
-
-gaismaLabel = izveidotSensoruPaneli(
-    "Apgaismojums (ADC)", 1, 0
-)
-
-skanaLabel = izveidotSensoruPaneli(
-    "Troksnis (ADC)", 1, 1
-)
-
-# KVALITĀTES PANELIS
-
-qualityFrame = tk.Frame(parskatsTab, bg=PANEL)
-qualityFrame.pack(fill="x", padx=25, pady=5)
-
-tk.Label(
-    qualityFrame,
-    text="Mācību vides kvalitāte",
-    font=("Arial", 14),
-    bg=PANEL,
-    fg=TEXT
-).pack(pady=(10, 0))
-
-kvalitateLabel = tk.Label(
-    qualityFrame,
-    text="--%",
-    font=("Arial", 30, "bold"),
-    bg=PANEL,
-    fg=ACCENT
-)
-kvalitateLabel.pack(pady=5)
-
-progress = ttk.Progressbar(
-    qualityFrame,
-    orient="horizontal",
-    mode="determinate",
-    maximum=100,
-    length=500
-)
-
-progress.pack(pady=5)
-
-ieteikumiLabel = tk.Label(
-    qualityFrame,
-    text="",
-    font=("Arial", 11),
-    bg=PANEL,
-    fg=TEXT,
-    justify="left"
-)
-
-ieteikumiLabel.pack(pady=10)
-
-# KAMERAS STATUSS
-
-
-kameraLabel = tk.Label(
-    logs,
-    text="Kamera nav pieejama",
-    font=("Arial", 11),
-    bg=BG,
-    fg=SECONDARY
-)
-
-kameraLabel.pack(pady=8)
-
-# KAMERAS CILNE
-
-tk.Label(
-    kameraTab,
-    text="Cilvēka klātbūtnes noteikšana",
-    font=("Arial", 20, "bold"),
-    bg=BG,
-    fg=TEXT
-).pack(pady=20)
-
-kamerasAttels = tk.Label(
-    kameraTab,
-    bg="black",
-    text="Gaida kameras attēlu...",
-    fg=TEXT
-)
-
-kamerasAttels.pack(pady=10)
-
-kamerasStatuss = tk.Label(
-    kameraTab,
-    text="Kamera tiek inicializēta",
-    font=("Arial", 14),
-    bg=BG,
-    fg=TEXT
-)
-
-kamerasStatuss.pack(pady=10)
-
-tk.Label(
-    kameraTab,
-    text="Noteikšanas algoritms: MobileNet-SSD",
-    bg=BG,
-    fg=SECONDARY
-).pack(pady=5)
-#---------------
+# Komponentu inicializācija
 kamera.inicializetKameru()
+vadiba.inicializetVadibu()
+indikatori.inicializetLCD()
+indikatori.inicializetTM1637()
+inicializetDBPavedienu()
+parbauditDBIestatijumus()
+pielietotDBIestatijumus()
 
+# LCD izvēlne
+izvelne.raditIzvelni()
+
+# Automātiskās funkcijas
 atjaunotDatus()
-
 parbauditKlatbutni()
+parbauditPogu()
+parbauditEncoder()
+atjaunotLCDTaimeri()
 
 logs.mainloop()
