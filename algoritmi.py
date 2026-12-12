@@ -1,4 +1,5 @@
 from config import *
+import math
 
 def analizetVidi(dati):
 
@@ -108,3 +109,71 @@ def noteiktKritiskosApstaklus(dati):
             problemas.append("Liels troksnis")
 
     return problemas
+
+#----- algoritms nederigam vertibam
+# Pēdējās derīgās sensoru vērtības
+pedejasDerigasVertibas = {}
+
+# Secīgo nederīgo mērījumu skaits
+nederigieMerijumi = {}
+
+# Pieļaujamās sensoru vērtību robežas
+sensoruRobežas = {
+    "temperatura": (-40, 100),
+    "mitrums": (0, 100),
+    "gaisma": (0, 1023),
+    "skana": (0, 1023)
+}
+
+
+def validetSensoruDatus(dati):
+
+    labotieDati = dati.copy()
+    datuKvalitate = {}
+
+    for sensors, robezas in sensoruRobežas.items():
+
+        vertiba = dati.get(sensors)
+        minimums, maksimums = robezas
+
+        try:
+            if isinstance(vertiba, bool):
+                raise ValueError
+
+            vertiba = float(vertiba)
+
+            if not math.isfinite(vertiba):
+                raise ValueError
+
+            if not minimums <= vertiba <= maksimums:
+                raise ValueError
+
+            pedejasDerigasVertibas[sensors] = vertiba
+            nederigieMerijumi[sensors] = 0
+
+            labotieDati[sensors] = vertiba
+            datuKvalitate[sensors] = "derigs"
+
+        except (ValueError, TypeError, OverflowError):
+
+            nederigieMerijumi[sensors] = (
+                nederigieMerijumi.get(sensors, 0) + 1
+            )
+
+            if (
+                sensors in pedejasDerigasVertibas
+                and nederigieMerijumi[sensors] <= 3
+            ):
+
+                labotieDati[sensors] = (
+                    pedejasDerigasVertibas[sensors]
+                )
+
+                datuKvalitate[sensors] = "aizvietots"
+
+            else:
+
+                labotieDati[sensors] = None
+                datuKvalitate[sensors] = "nederigs"
+
+    return labotieDati, datuKvalitate

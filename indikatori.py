@@ -12,8 +12,8 @@ pazinojumsAktivs = False
 def inicializetIndikatorus():
     if TEST_MODE:
         return
-
-    GPIO.setmode(GPIO.BOARD)
+    
+    GPIO.setmode(GPIO.BCM)
 
     GPIO.setup(BUZZER, GPIO.OUT, initial=GPIO.LOW)
 
@@ -116,8 +116,8 @@ def inicializetTM1637():
         return
 
     displejs = tm1637.TM1637(
-        clk=TM1637_CLK_BCM,
-        dio=TM1637_DIO_BCM
+        clk=TM1637_CLK,
+        dio=TM1637_DIO
     )
 
     displejs.brightness(2)

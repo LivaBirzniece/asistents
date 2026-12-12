@@ -2,7 +2,6 @@ import math
 import time
 import tkinter as tk
 from tkinter import ttk
-import db
 import threading
 import queue
 from config import *
@@ -17,11 +16,12 @@ import statistika
 import grafiki
 import gui
 import db
+import iestatijumi
 
 if not TEST_MODE:
     import RPi.GPIO as GPIO
 
-
+lokalieIestatijumi = iestatijumi.nolasitIestatijumus()
 # Klātbūtnes mainīgie
 klatbutne = None
 prombutnesSakums = None
@@ -29,8 +29,12 @@ automatiskaPauze = False
 saglabataisLaiks = 0
 
 # Taimera mainīgie
-macibuIlgums = MACIBU_LAIKS
-pauzesIlgums = PAUZES_LAIKS
+macibuIlgums = lokalieIestatijumi.get(
+    "macibu_ilgums", MACIBU_LAIKS
+)
+pauzesIlgums = lokalieIestatijumi.get(
+    "pauzes_ilgums", PAUZES_LAIKS
+)
 
 atlikusaisLaiks = macibuIlgums
 aktivs = False
@@ -58,14 +62,22 @@ ieprieksejaPoga = False
 kritiskoMerijumuSkaits = {}
 pedejieBridinajumi = {}
 
-taimeraSkana = TAIMERA_SKANA
-videsBridinajumi = VIDES_BRIDINAJUMI
-bridinajumuSkana = BRIDINAJUMU_SKANA
+taimeraSkana = lokalieIestatijumi.get(
+    "taimera_skana", TAIMERA_SKANA
+)
+videsBridinajumi = lokalieIestatijumi.get(
+    "vides_bridinajumi", VIDES_BRIDINAJUMI
+)
+bridinajumuSkana = lokalieIestatijumi.get(
+    "bridinajumu_skana", BRIDINAJUMU_SKANA
+)
 
 # Datubāzes uzdevumi
 dbUzdevumi = queue.Queue(maxsize=100)
 pedejaisDBMerijums = 0
 dbIestatijumi = queue.Queue()
+dbIestatijumuVersija = 0
+
 
 def raditPazinojumu(
     pirmaRinda,
@@ -188,6 +200,7 @@ ieprieksejaEncoderPoga = False
 def parbauditEncoder():
     global ieprieksejaEncoderPoga
     global macibuIlgums, pauzesIlgums
+    global atlikusaisLaiks
 
     if indikatori.pazinojumsAktivs:
         vadiba.nolasitRotaciju()
@@ -223,8 +236,18 @@ def parbauditEncoder():
 
             # Iestatījumu saglabāšana
             if izvelne.aktivaisSkats == "Macibu ilgums":
+
                 macibuIlgums = izvelne.iestatijumaVertiba * 60
                 guiMacibuIlgums.set(str(macibuIlgums // 60))
+
+                if not aktivs and not automatiskaPauze:
+
+                    atlikusaisLaiks = macibuIlgums
+                    timerLabel.config(
+                        text=f"{atlikusaisLaiks // 60:02d}:"
+                            f"{atlikusaisLaiks % 60:02d}"
+                    )
+
                 nosutitDBIestatijumus()
 
             elif izvelne.aktivaisSkats == "Pauzes ilgums":
@@ -456,7 +479,7 @@ def atjaunotLCDTaimeri():
     logs.after(1000, atjaunotLCDTaimeri)
 
 def parbauditKlatbutni():
-
+    global atlikusaisLaiks
     global klatbutne
     global prombutnesSakums
     global automatiskaPauze
@@ -512,7 +535,7 @@ def parbauditKlatbutni():
                 saglabataisLaiks = max(
                     0, math.ceil(beiguLaiks - tagad)
                 )
-
+                atlikusaisLaiks = saglabataisLaiks
                 aktivs = False
                 automatiskaPauze = True
 
@@ -610,23 +633,29 @@ def atjaunotVidesStatistiku():
 
     for sensors, nosaukums in statSensoruNosaukumi.items():
 
-        dati = statistika.iegutSensoruStatistiku(sensors)
+        rezultats = statistika.iegutSensoruStatistiku(sensors)
+        datuKvalitate = statistika.iegutDatuKvalitati(sensors)
+        merijumi = statistika.iegutMerijumuStatistiku(sensors)
 
-        kvalitate = statistika.iegutDatuKvalitati(sensors)
+        if rezultats is None:
 
-        if dati is None:
-            minimums = "-"
-            videja = "-"
-            maksimums = "-"
+            minimums = "—"
+            videja = "—"
+            maksimums = "—"
+
         else:
-            minimums = dati["min"]
-            videja = dati["videja"]
-            maksimums = dati["max"]
 
-        if kvalitate is None:
-            pieejamiba = "-"
+            minimums = rezultats["min"]
+            videja = rezultats["videja"]
+            maksimums = rezultats["max"]
+
+        if datuKvalitate is None:
+
+            kvalitatesTeksts = "—"
+
         else:
-            pieejamiba = f"{kvalitate}%"
+
+            kvalitatesTeksts = f"{datuKvalitate}%"
 
         statTabula.item(
             sensors,
@@ -635,7 +664,9 @@ def atjaunotVidesStatistiku():
                 minimums,
                 videja,
                 maksimums,
-                pieejamiba
+                merijumi["aizvietoti"],
+                merijumi["nederigi"],
+                kvalitatesTeksts
             )
         )
 
@@ -643,15 +674,18 @@ def atjaunotVidesStatistiku():
     videjaKvalitate = statistika.iegutVidejoKvalitati()
 
     if videjaKvalitate is None:
-        teksts = "-"
+
+        statVidejaKvalitate.config(
+            text="Vidējā vides kvalitāte: —"
+        )
+
     else:
-        teksts = f"{videjaKvalitate}%"
 
-    statVidejaKvalitate.config(
-        text=f"Vidējā vides kvalitāte: {teksts}"
-    )
+        statVidejaKvalitate.config(
+            text=f"Vidējā vides kvalitāte: {videjaKvalitate}%"
+        )
 
-    # Mērījumu skaits
+    # Kopējais mērījumu ciklu skaits
     statMerijumuSkaits.config(
         text=f"Mērījumu skaits: {statistika.merijumuSkaits}"
     )
@@ -664,17 +698,15 @@ def atjaunotVidesStatistiku():
             key=statistika.problemuSkaits.get
         )
 
-        skaits = statistika.problemuSkaits[problema]
-
         statBiezakaProblema.config(
-            text=f"Biežākā problēma: {problema} ({skaits} reizes)"
+            text=f"Biežākā problēma: {problema}"
         )
 
     else:
-        statBiezakaProblema.config(
-            text="Biežākā problēma: nav konstatēta"
-        )
 
+        statBiezakaProblema.config(
+            text="Biežākā problēma: —"
+        )
 def parbauditKritiskosApstaklus(dati):
     if not videsBridinajumi:
         kritiskoMerijumuSkaits.clear()
@@ -738,11 +770,17 @@ def atjaunotDatus():
     global pedejieDati
     global pedejaKvalitate, pedejieIeteikumi
 
-    # Sensoru datu nolasīšana
     sakotnejieDati = sensori.nolasitSensorus(klatbutne)
 
-    # Datu izlīdzināšana
-    dati = apstradatDatus(sakotnejieDati)
+    validetieDati, datuKvalitate = (
+        algoritmi.validetSensoruDatus(sakotnejieDati)
+    )
+
+    dati = apstradatDatus(validetieDati)
+
+    for sensors, statuss in datuKvalitate.items():
+        if statuss == "nederigs":
+            dati[sensors] = None
 
     parbauditKritiskosApstaklus(dati)
 
@@ -763,7 +801,8 @@ def atjaunotDatus():
         pievienotDBUzdevumu(
             db.saglabatMerijumu,
             dati.copy(),
-            kvalitate
+            kvalitate,
+            datuKvalitate.copy()
         )
 
         pedejaisDBMerijums = tagad
@@ -771,7 +810,8 @@ def atjaunotDatus():
     statistika.uzkratSensoruDatus(
     dati,
     kvalitate,
-    ieteikumi
+    ieteikumi,
+    datuKvalitate
     )
     
     # LCD atjaunošana
@@ -851,7 +891,7 @@ def atjaunotDatus():
     indikatori.vaditLED(videjaKvalitate)
 
     statistika.uzkratGrafikuDatus(
-    sakotnejieDati,
+    validetieDati,
     dati,
     kvalitate,
     videjaKvalitate
@@ -968,7 +1008,26 @@ def inicializetDBPavedienu():
         daemon=True
     ).start()
 
+def saglabatLokalosIestatijumus():
+
+    iestatijumi.saglabatIestatijumus(
+        macibuIlgums,
+        pauzesIlgums,
+        taimeraSkana,
+        videsBridinajumi,
+        bridinajumuSkana
+    )
+
 def nosutitDBIestatijumus():
+
+    global dbIestatijumuVersija
+
+    saglabatLokalosIestatijumus()
+
+    if not DB_ENABLED:
+        return
+    
+    dbIestatijumuVersija += 1
 
     pievienotDBUzdevumu(
         db.saglabatIestatijumus,
@@ -979,12 +1038,13 @@ def nosutitDBIestatijumus():
         bridinajumuSkana
     )
 
-def sanemtDBIestatijumus():
+def sanemtDBIestatijumus(versija):
 
     dati = db.nolasitIestatijumus()
 
     if dati is not None:
-        dbIestatijumi.put(dati)
+
+        dbIestatijumi.put((versija, dati))
 
 def parbauditDBIestatijumus():
 
@@ -992,14 +1052,14 @@ def parbauditDBIestatijumus():
         return
 
     pievienotDBUzdevumu(
-        sanemtDBIestatijumus
+        sanemtDBIestatijumus,
+        dbIestatijumuVersija
     )
 
     logs.after(
         10000,
         parbauditDBIestatijumus
     )
-
 def pielietotDBIestatijumus():
 
     global macibuIlgums
@@ -1014,7 +1074,10 @@ def pielietotDBIestatijumus():
 
     while not dbIestatijumi.empty():
 
-        dati = dbIestatijumi.get_nowait()
+        versija, dati = dbIestatijumi.get_nowait()
+
+        if versija != dbIestatijumuVersija:
+            continue
 
         try:
 
@@ -1078,6 +1141,8 @@ def pielietotDBIestatijumus():
                 bridinajumuSkana
             )
 
+            saglabatLokalosIestatijumus()
+
             if not aktivs and not automatiskaPauze:
 
                 atlikusaisLaiks = (
@@ -1104,6 +1169,7 @@ ui = gui.izveidotGUI(
     macibuIlgums, pauzesIlgums, saktMacities, saktPauzi,
     apturetSesiju, saglabatGUIIestatijumus, atjaunotGrafiku, aizvertProgrammu
 )
+
 logs = ui.logs
 kameraLabel = ui.kameraLabel
 timerLabel = ui.timerLabel

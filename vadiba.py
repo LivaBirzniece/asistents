@@ -13,7 +13,7 @@ def inicializetVadibu():
     if TEST_MODE:
         return
 
-    GPIO.setmode(GPIO.BOARD)
+    GPIO.setmode(GPIO.BCM)
 
     # Atsevišķā poga
     GPIO.setup(BUTTON, GPIO.IN, pull_up_down=GPIO.PUD_UP)

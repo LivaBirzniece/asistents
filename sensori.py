@@ -114,12 +114,41 @@ def nolasitMitrumu():
         return rezultats.humidity
 
     return None
+
+def drosiNolasitSensoru(funkcija, nosaukums):
+
+    try:
+        return funkcija()
+
+    except Exception as e:
+
+        print(f"Sensora {nosaukums} kļūda: {e}")
+
+        return None
+    
 # Visu sensoru datu nolasīšana
 def nolasitSensorus(klatbutne=None):
+
     return {
-        "temperatura": nolasitTemperaturu(),
-        "mitrums": nolasitMitrumu(),
-        "gaisma": nolasitGaismu(),
-        "skana": nolasitSkanu(),
+        "temperatura": drosiNolasitSensoru(
+            nolasitTemperaturu,
+            "Temperatūra"
+        ),
+
+        "mitrums": drosiNolasitSensoru(
+            nolasitMitrumu,
+            "Mitrums"
+        ),
+
+        "gaisma": drosiNolasitSensoru(
+            nolasitGaismu,
+            "Apgaismojums"
+        ),
+
+        "skana": drosiNolasitSensoru(
+            nolasitSkanu,
+            "Troksnis"
+        ),
+
         "klatbutne": klatbutne
     }

@@ -39,10 +39,13 @@ def inicializetDatubazi():
                 gaisma FLOAT,
                 skana FLOAT,
                 klatbutne BOOLEAN,
-                kvalitate FLOAT
+                kvalitate FLOAT,
+                temperatura_statuss VARCHAR(15),
+                mitrums_statuss VARCHAR(15),
+                gaisma_statuss VARCHAR(15),
+                skana_statuss VARCHAR(15)
             )
         """)
-
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS iestatijumi (
                 id INT PRIMARY KEY,
@@ -64,7 +67,23 @@ def inicializetDatubazi():
                 problema VARCHAR(100)
             )
         """)
-
+        cursor.execute("""
+            INSERT IGNORE INTO iestatijumi (
+                id,
+                macibu_ilgums,
+                pauzes_ilgums,
+                taimera_skana,
+                vides_bridinajumi,
+                bridinajumu_skana
+            )
+            VALUES (1, %s, %s, %s, %s, %s)
+        """, (
+            MACIBU_LAIKS,
+            PAUZES_LAIKS,
+            TAIMERA_SKANA,
+            VIDES_BRIDINAJUMI,
+            BRIDINAJUMU_SKANA
+        ))
         db.commit()
 
         print("Datubāze inicializēta!")
@@ -80,7 +99,7 @@ def inicializetDatubazi():
 
 
 # Sensoru datu nosūtīšana
-def saglabatMerijumu(dati, kvalitate):
+def saglabatMerijumu(dati, kvalitate, datuKvalitate):
 
     if not DB_ENABLED:
         return
@@ -99,16 +118,27 @@ def saglabatMerijumu(dati, kvalitate):
                 gaisma,
                 skana,
                 klatbutne,
-                kvalitate
+                kvalitate,
+                temperatura_statuss,
+                mitrums_statuss,
+                gaisma_statuss,
+                skana_statuss
             )
-            VALUES (%s, %s, %s, %s, %s, %s)
+            VALUES (
+                %s, %s, %s, %s, %s,
+                %s, %s, %s, %s, %s
+            )
         """, (
             dati.get("temperatura"),
             dati.get("mitrums"),
             dati.get("gaisma"),
             dati.get("skana"),
             dati.get("klatbutne"),
-            kvalitate
+            kvalitate,
+            datuKvalitate.get("temperatura"),
+            datuKvalitate.get("mitrums"),
+            datuKvalitate.get("gaisma"),
+            datuKvalitate.get("skana")
         ))
 
         db.commit()
@@ -121,7 +151,6 @@ def saglabatMerijumu(dati, kvalitate):
 
         if db is not None:
             db.close()
-
 
 # Iestatījumu nosūtīšana uz datubāzi
 def saglabatIestatijumus(
@@ -235,6 +264,86 @@ def saglabatBridinajumu(problema):
     except Exception as e:
 
         print("Brīdinājuma saglabāšanas kļūda:", e)
+
+    finally:
+
+        if db is not None:
+            db.close()
+
+#----remote.py
+def nolasitPedejoMerijumu():
+
+    if not DB_ENABLED:
+        return None
+
+    db = None
+
+    try:
+
+        db = savienoties()
+        cursor = db.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT *
+            FROM merijumi
+            ORDER BY id DESC
+            LIMIT 1
+        """)
+
+        return cursor.fetchone()
+
+    except Exception as e:
+
+        print("Mērījuma nolasīšanas kļūda:", e)
+        return None
+
+    finally:
+
+        if db is not None:
+            db.close()
+
+def mainitIlgumus(macibuIlgums, pauzesIlgums):
+
+    if not DB_ENABLED:
+        return False
+
+    db = None
+
+    try:
+
+        db = savienoties()
+        cursor = db.cursor()
+
+        cursor.execute("""
+            UPDATE iestatijumi
+            SET macibu_ilgums = %s,
+                pauzes_ilgums = %s
+            WHERE id = 1
+        """, (
+            macibuIlgums,
+            pauzesIlgums
+        ))
+
+        if cursor.rowcount == 0:
+
+            cursor.execute("""
+                SELECT id
+                FROM iestatijumi
+                WHERE id = 1
+            """)
+
+            if cursor.fetchone() is None:
+                db.rollback()
+                return False
+
+        db.commit()
+
+        return True
+
+    except Exception as e:
+
+        print("Iestatījumu maiņas kļūda:", e)
+        return False
 
     finally:
 

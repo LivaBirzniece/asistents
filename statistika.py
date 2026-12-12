@@ -81,9 +81,24 @@ veiksmigieMerijumi = {
     "skana": 0
 }
 
+aizvietotieMerijumi = {
+    "temperatura": 0,
+    "mitrums": 0,
+    "gaisma": 0,
+    "skana": 0
+}
+
+nederigieMerijumi = {
+    "temperatura": 0,
+    "mitrums": 0,
+    "gaisma": 0,
+    "skana": 0
+}
+
 problemuSkaits = {}
 
-def uzkratSensoruDatus(dati, kvalitate, ieteikumi):
+def uzkratSensoruDatus(dati, kvalitate, ieteikumi, datuKvalitate):
+
     global merijumuSkaits
 
     merijumuSkaits += 1
@@ -91,14 +106,26 @@ def uzkratSensoruDatus(dati, kvalitate, ieteikumi):
     for sensors in sensoruVesture:
 
         vertiba = dati.get(sensors)
+        statuss = datuKvalitate.get(sensors)
 
-        if vertiba is not None:
+        if statuss == "derigs":
 
             veiksmigieMerijumi[sensors] += 1
+
+        elif statuss == "aizvietots":
+
+            aizvietotieMerijumi[sensors] += 1
+
+        else:
+
+            nederigieMerijumi[sensors] += 1
+
+        if vertiba is not None:
 
             sensoruVesture[sensors].append(vertiba)
 
     if kvalitate is not None:
+
         kvalitatesMerijumi.append(kvalitate)
 
         for ieteikums in ieteikumi:
@@ -141,7 +168,13 @@ def iegutDatuKvalitati(sensors):
         veiksmigieMerijumi[sensors] /
         merijumuSkaits * 100, 1
     )
+def iegutMerijumuStatistiku(sensors):
 
+    return {
+        "derigi": veiksmigieMerijumi[sensors],
+        "aizvietoti": aizvietotieMerijumi[sensors],
+        "nederigi": nederigieMerijumi[sensors]
+    }
 # Grafiku datu vēsture
 grafikuVesture = {
     "temperatura": deque(maxlen=60),

@@ -74,9 +74,33 @@ def izveidotGUI(macibuIlgums, pauzesIlgums, saktMacities, saktPauzi, apturetSesi
     g.grafikaCanvas=tk.Canvas(graph,bg=PANEL,height=180,highlightthickness=0); g.grafikaCanvas.pack(fill='both',expand=True,pady=3)
     g.grafikaLegenda=label(graph,'',10,SECONDARY); g.grafikaLegenda.pack()
     table=card(statistikaTab); table.pack(fill='x',padx=10,pady=5)
-    g.statTabula=ttk.Treeview(table,columns=('sensors','min','videja','max','kvalitate'),show='headings',height=4)
+    g.statTabula=ttk.Treeview(table,columns=(
+    "sensors",
+    "min",
+    "videja",
+    "max",
+    "aizvietoti",
+    "nederigi",
+    "kvalitate"),show='headings',height=4)
     for key,title,width in [('sensors','Sensors',155),('min','Min.',65),('videja','Vid.',65),('max','Maks.',65),('kvalitate','Datu pieejamība',115)]:
         g.statTabula.heading(key,text=title); g.statTabula.column(key,width=width,minwidth=45,anchor='w' if key=='sensors' else 'center')
+    g.statTabula.heading("aizvietoti", text="Aizvietoti")
+    g.statTabula.heading("nederigi", text="Nederīgi")
+    g.statTabula.heading("kvalitate", text="Datu kvalitāte")
+
+    g.statTabula.column(
+        "aizvietoti",
+        width=85,
+        minwidth=75,
+        anchor="center"
+    )
+
+    g.statTabula.column(
+        "nederigi",
+        width=75,
+        minwidth=65,
+        anchor="center"
+    )
     g.statTabula.pack(fill='x')
     g.statSensoruNosaukumi={k:n for n,k in g.grafikuVeidi.items() if k!='kvalitate'}
     for key,name in g.statSensoruNosaukumi.items(): g.statTabula.insert('','end',iid=key,values=(name,'—','—','—','—'))
