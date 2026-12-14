@@ -25,6 +25,11 @@ def izveidotGUI(macibuIlgums, pauzesIlgums, saktMacities, saktPauzi, apturetSesi
     style.configure('Treeview.Heading', background='#433B59', foreground=TEXT)
     style.configure('Horizontal.TProgressbar', troughcolor='#433B59', background=ACCENT, borderwidth=0)
     style.map('TCombobox', fieldbackground=[('readonly',PANEL)], foreground=[('readonly',TEXT)])
+    style.map(
+        'TCheckbutton',
+        background=[('active', '#433B59')],
+        foreground=[('active', '#C4B5FD')]
+    )
     def label(parent,text='',size=11,color=TEXT,bg=PANEL,bold=False,**kw):
         return tk.Label(parent,text=text,font=('Arial',size,'bold' if bold else 'normal'),fg=color,bg=bg,**kw)
     def card(parent):
