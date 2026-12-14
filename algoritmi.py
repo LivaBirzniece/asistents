@@ -140,7 +140,7 @@ def validetSensoruDatus(dati):
             if isinstance(vertiba, bool):
                 raise ValueError
 
-            vertiba = float(vertiba)
+            vertiba = float(vertiba) #=megina skaitli parveidot par skaitli
 
             if not math.isfinite(vertiba):
                 raise ValueError

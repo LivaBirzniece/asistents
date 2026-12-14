@@ -26,6 +26,8 @@ lokalieIestatijumi = iestatijumi.nolasitIestatijumus()
 klatbutne = None
 prombutnesSakums = None
 automatiskaPauze = False
+manualaPauze = False
+manualaisAtlikums = 0.0
 saglabataisLaiks = 0
 
 # Taimera mainīgie
@@ -113,7 +115,7 @@ def pagarinatLaiku():
     global beiguLaiks, atlikusaisLaiks
     global pazinojumaUzdevums
 
-    if not aktivs or automatiskaPauze:
+    if not aktivs or automatiskaPauze or manualaPauze:
         return
 
     if beiguLaiks is None:
@@ -160,7 +162,8 @@ def aizvertPazinojumu():
             atlikusaisLaiks,
             aktivs,
             pauze,
-            automatiskaPauze
+            automatiskaPauze,
+            manualaPauze
         )
 
     elif izvelne.aktivaisSkats in (
@@ -284,7 +287,8 @@ def parbauditEncoder():
 
                     elif izvele == "Sakt pauzi":
                         saktPauzi()
-
+                    elif izvele == "Pauzet/Turpinat":
+                        pauzetTurpinat()
                     elif izvele == "Apturet sesiju":
                         apturetSesiju()
 
@@ -294,7 +298,8 @@ def parbauditEncoder():
                         atlikusaisLaiks,
                         aktivs,
                         pauze,
-                        automatiskaPauze
+                        automatiskaPauze,
+                        manualaPauze
                     )
 
                 # Iestatījumi
@@ -320,7 +325,10 @@ def parbauditEncoder():
     logs.after(5, parbauditEncoder)
 
 def saktMacities():
-    global automatiskaPauze, prombutnesSakums, atlikusaisLaiks, aktivs, pauze, beiguLaiks
+    global automatiskaPauze, prombutnesSakums, atlikusaisLaiks, aktivs, pauze, beiguLaiks, manualaPauze
+
+    manualaPauze = False
+    ui.pauzesPoga.config(text="Pauzēt")
 
     automatiskaPauze = False
     prombutnesSakums = None
@@ -337,7 +345,10 @@ def saktMacities():
 
 
 def saktPauzi():
-    global automatiskaPauze, prombutnesSakums, atlikusaisLaiks, aktivs, pauze, beiguLaiks
+    global automatiskaPauze, prombutnesSakums, atlikusaisLaiks, aktivs, pauze, beiguLaiks, manualaPauze
+
+    manualaPauze = False
+    ui.pauzesPoga.config(text="Pauzēt")
 
     automatiskaPauze = False
     prombutnesSakums = None
@@ -362,7 +373,10 @@ def apturetTaimeraUzdevumu():
 
 
 def apturetSesiju():
-    global automatiskaPauze, prombutnesSakums
+    global automatiskaPauze, prombutnesSakums, manualaPauze
+
+    manualaPauze = False
+    ui.pauzesPoga.config(text="Pauzēt")
 
     automatiskaPauze = False
     prombutnesSakums = None
@@ -378,14 +392,71 @@ def apturetSesiju():
     timerLabel.config(
         text=f"{macibuIlgums // 60:02d}:00"
     )
+def pauzetTurpinat():
+    global manualaPauze, manualaisAtlikums
+    global automatiskaPauze, aktivs
+    global atlikusaisLaiks, beiguLaiks
+    global prombutnesSakums
 
+    if manualaPauze:
+
+        manualaPauze = False
+        aktivs = True
+        prombutnesSakums = None
+
+        beiguLaiks = time.monotonic() + manualaisAtlikums
+
+        ui.pauzesPoga.config(text="Pauzēt")
+
+        if pauze:
+            statusLabel.config(text="Atpūtas pauze")
+        else:
+            statusLabel.config(text="Mācību sesija")
+
+        atjaunotTaimeri()
+
+    elif aktivs or automatiskaPauze:
+
+        if automatiskaPauze:
+            manualaisAtlikums = saglabataisLaiks
+        else:
+            manualaisAtlikums = max(
+                0, beiguLaiks - time.monotonic()
+            )
+
+        if manualaisAtlikums <= 0:
+            return
+
+        manualaPauze = True
+        automatiskaPauze = False
+        aktivs = True
+        prombutnesSakums = None
+
+        apturetTaimeraUzdevumu()
+
+        atlikusaisLaiks = math.ceil(manualaisAtlikums)
+
+        timerLabel.config(
+            text=f"{atlikusaisLaiks // 60:02d}:"
+                 f"{atlikusaisLaiks % 60:02d}"
+        )
+
+        statusLabel.config(text="Manuālā pauze")
+        ui.pauzesPoga.config(text="Turpināt")
+
+    else:
+        return
+
+    statistika.atjaunotStatistiku(
+        aktivs, pauze, automatiskaPauze, manualaPauze
+    )
 
 def atjaunotTaimeri():
     global atlikusaisLaiks, aktivs, taimeraUzdevums
 
     taimeraUzdevums = None
 
-    if not aktivs:
+    if not aktivs or manualaPauze:
         return
 
     atlikusaisLaiks = max(
@@ -456,7 +527,8 @@ def atjaunotLCDTaimeri():
     statistika.atjaunotStatistiku(
         aktivs,
         pauze,
-        automatiskaPauze
+        automatiskaPauze,
+        manualaPauze
     )
     izvelne.raditStatistiku()
     atjaunotGUIStatistiku()
@@ -464,10 +536,11 @@ def atjaunotLCDTaimeri():
         atlikusaisLaiks,
         aktivs,
         pauze,
-        automatiskaPauze
+        automatiskaPauze,
+        manualaPauze
     )
 
-    if aktivs and (
+    if manualaPauze or automatiskaPauze  or aktivs and (
         izvelne.aktivaisSkats != "Atlikusais laiks"
         or indikatori.pazinojumsAktivs
     ):
@@ -501,7 +574,7 @@ def parbauditKlatbutni():
         )
 
         # Atsāk iepriekš apturēto sesiju
-        if automatiskaPauze:
+        if automatiskaPauze and not manualaPauze:
 
             automatiskaPauze = False
             aktivs = True
@@ -517,7 +590,7 @@ def parbauditKlatbutni():
     # Cilvēks nav klāt
     elif klatbutne is False:
 
-        if aktivs and not pauze:
+        if aktivs and not pauze and not manualaPauze:
 
             if prombutnesSakums is None:
                 prombutnesSakums = tagad
@@ -1167,7 +1240,7 @@ def pielietotDBIestatijumus():
 # GRAFISKĀ SASKARNE
 ui = gui.izveidotGUI(
     macibuIlgums, pauzesIlgums, saktMacities, saktPauzi,
-    apturetSesiju, saglabatGUIIestatijumus, atjaunotGrafiku, aizvertProgrammu
+    apturetSesiju, saglabatGUIIestatijumus, atjaunotGrafiku, aizvertProgrammu, pauzetTurpinat
 )
 
 logs = ui.logs

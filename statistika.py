@@ -10,7 +10,7 @@ ieprieksejaisStatuss = "Neaktivs"
 
 
 # Faktiskā laika uzskaite
-def atjaunotStatistiku(aktivs, pauze, automatiskaPauze):
+def atjaunotStatistiku(aktivs, pauze, automatiskaPauze, manualaPauze=False):
     global macibuLaiks, pauzuLaiks
     global ieprieksejaisLaiks, ieprieksejaisStatuss
 
@@ -23,7 +23,10 @@ def atjaunotStatistiku(aktivs, pauze, automatiskaPauze):
     elif ieprieksejaisStatuss == "Pauze":
         pauzuLaiks += starpiba
 
-    if automatiskaPauze:
+    if manualaPauze:
+        ieprieksejaisStatuss = "ManualaPauze"
+
+    elif automatiskaPauze:
         ieprieksejaisStatuss = "Prombutne"
 
     elif not aktivs:

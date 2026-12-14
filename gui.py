@@ -2,13 +2,13 @@ import tkinter as tk
 from tkinter import ttk
 from types import SimpleNamespace
 
-BG='#111827'
-PANEL='#1e293b'
+BG="#383F55"
+PANEL="#505764"
 TEXT='#f1f5f9'
 SECONDARY='#a5b4c8'
-ACCENT='#38bdf8'
+ACCENT="#351f70"
 
-def izveidotGUI(macibuIlgums, pauzesIlgums, saktMacities, saktPauzi, apturetSesiju, saglabatGUIIestatijumus, atjaunotGrafiku, aizvertProgrammu):
+def izveidotGUI(macibuIlgums, pauzesIlgums, saktMacities, saktPauzi, apturetSesiju, saglabatGUIIestatijumus, atjaunotGrafiku, aizvertProgrammu,pauzetTurpinat):
     g=SimpleNamespace()
     g.logs=logs=tk.Tk()
     logs.title('Viedais mācību asistents')
@@ -47,6 +47,14 @@ def izveidotGUI(macibuIlgums, pauzesIlgums, saktMacities, saktPauzi, apturetSesi
     buttons=tk.Frame(timer,bg=PANEL); buttons.pack(pady=(10,0))
     for name,cmd,col in [('Sākt mācīties',saktMacities,'#166534'),('Sākt pauzi',saktPauzi,'#334155'),('Apturēt',apturetSesiju,'#7f3540')]:
         button(buttons,name,cmd,col).pack(side='left',padx=4)
+        g.pauzesPoga = button(
+        buttons,
+        "Pauzēt",
+        pauzetTurpinat,
+        "#075985"
+    )
+
+    g.pauzesPoga.pack(side="left", padx=4)    
     sensors=tk.Frame(parskatsTab,bg=BG); sensors.pack(fill='x',padx=6,pady=4)
     for c in range(2): sensors.columnconfigure(c,weight=1,uniform='sensor')
     for i,(name,attr) in enumerate([('Temperatūra','temperaturaLabel'),('Gaisa mitrums','mitrumsLabel'),('Apgaismojums (ADC)','gaismaLabel'),('Troksnis (ADC)','skanaLabel')]):

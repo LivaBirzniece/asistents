@@ -15,6 +15,7 @@ apakssadalas = {
         "Atlikusais laiks",
         "Sakt macities",
         "Sakt pauzi",
+        "Pauzet/Turpinat"
         "Apturet sesiju",
         "Atpakal"
     ],
@@ -240,7 +241,7 @@ def parslēgtIeteikumu(virziens, kvalitate, ieteikumi):
 
 # Atlikušā laika attēlošana
 def raditTaimeri(atlikusaisLaiks, aktivs, pauze,
-                 automatiskaPauze):
+                 automatiskaPauze, manualaPauze=False):
 
     if aktivaisSkats != "Atlikusais laiks":
         return
@@ -250,7 +251,10 @@ def raditTaimeri(atlikusaisLaiks, aktivs, pauze,
 
     laiks = f"{minutes:02d}:{sekundes:02d}"
 
-    if automatiskaPauze:
+    if manualaPauze:
+        statuss = "MANUALA PAUZE"
+
+    elif automatiskaPauze:
         statuss = "AUTO PAUZE"
 
     elif not aktivs:
