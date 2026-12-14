@@ -2,11 +2,11 @@ import tkinter as tk
 from tkinter import ttk
 from types import SimpleNamespace
 
-BG="#383F55"
-PANEL="#505764"
-TEXT='#f1f5f9'
-SECONDARY='#a5b4c8'
-ACCENT="#351f70"
+BG = '#181622'
+PANEL = '#292538'
+TEXT = '#EDE9FE'
+SECONDARY = '#A9A1BF'
+ACCENT = '#C4B5FD'
 
 def izveidotGUI(macibuIlgums, pauzesIlgums, saktMacities, saktPauzi, apturetSesiju, saglabatGUIIestatijumus, atjaunotGrafiku, aizvertProgrammu,pauzetTurpinat):
     g=SimpleNamespace()
@@ -22,15 +22,15 @@ def izveidotGUI(macibuIlgums, pauzesIlgums, saktMacities, saktPauzi, apturetSesi
     style.configure('TNotebook.Tab', padding=(18,10), background=BG, foreground=SECONDARY)
     style.map('TNotebook.Tab', background=[('selected',PANEL)], foreground=[('selected',ACCENT)])
     style.configure('Treeview', background=PANEL, fieldbackground=PANEL, foreground=TEXT, rowheight=25, borderwidth=0)
-    style.configure('Treeview.Heading', background='#334155', foreground=TEXT)
-    style.configure('Horizontal.TProgressbar', troughcolor='#334155', background=ACCENT, borderwidth=0)
+    style.configure('Treeview.Heading', background='#433B59', foreground=TEXT)
+    style.configure('Horizontal.TProgressbar', troughcolor='#433B59', background=ACCENT, borderwidth=0)
     style.map('TCombobox', fieldbackground=[('readonly',PANEL)], foreground=[('readonly',TEXT)])
     def label(parent,text='',size=11,color=TEXT,bg=PANEL,bold=False,**kw):
         return tk.Label(parent,text=text,font=('Arial',size,'bold' if bold else 'normal'),fg=color,bg=bg,**kw)
     def card(parent):
         return tk.Frame(parent,bg=PANEL,padx=14,pady=10)
-    def button(parent,text,command,color='#334155'):
-        return tk.Button(parent,text=text,command=command,bg=color,fg=TEXT,activebackground='#475569',activeforeground=TEXT,relief='flat',bd=0,padx=15,pady=8,cursor='hand2')
+    def button(parent,text,command,color='#433B59'):
+        return tk.Button(parent,text=text,command=command,bg=color,fg=TEXT,activebackground='#625580',activeforeground=TEXT,relief='flat',bd=0,padx=15,pady=8,cursor='hand2')
     label(logs,'Viedais mācību asistents',20,bg=BG,bold=True).pack(anchor='w',padx=22,pady=(15,10))
     notebook=ttk.Notebook(logs)
     notebook.pack(fill='both',expand=True,padx=12,pady=(0,12))
@@ -45,7 +45,7 @@ def izveidotGUI(macibuIlgums, pauzesIlgums, saktMacities, saktPauzi, apturetSesi
     g.timerLabel=label(timer,f'{macibuIlgums//60:02d}:00',44,bold=True); g.timerLabel.pack()
     g.statusLabel=label(timer,'Sesija nav aktīva',11,SECONDARY); g.statusLabel.pack()
     buttons=tk.Frame(timer,bg=PANEL); buttons.pack(pady=(10,0))
-    for name,cmd,col in [('Sākt mācīties',saktMacities,'#166534'),('Sākt pauzi',saktPauzi,'#334155'),('Apturēt',apturetSesiju,'#7f3540')]:
+    for name,cmd,col in [('Sākt mācīties',saktMacities,"#3E704D"),('Sākt pauzi',saktPauzi,'#433B59'),('Apturēt',apturetSesiju,'#9F4665')]:
         button(buttons,name,cmd,col).pack(side='left',padx=4)
         g.pauzesPoga = button(
         buttons,
@@ -68,7 +68,7 @@ def izveidotGUI(macibuIlgums, pauzesIlgums, saktMacities, saktPauzi, apturetSesi
     g.ieteikumiLabel=label(q,'Gaida sensoru datus…',11,justify='left',wraplength=570); g.ieteikumiLabel.pack(anchor='w',pady=3)
     cam=card(kameraTab); cam.pack(fill='both',expand=True,padx=10,pady=12)
     label(cam,'Kameras tiešraide',16,bold=True).pack(anchor='w')
-    g.kamerasAttels=tk.Label(cam,bg='#080f1c',fg=TEXT,text='Gaida kameras attēlu...'); g.kamerasAttels.pack(pady=18)
+    g.kamerasAttels=tk.Label(cam,bg='#100E19',fg=TEXT,text='Gaida kameras attēlu...'); g.kamerasAttels.pack(pady=18)
     g.kamerasStatuss=label(cam,'Kamera tiek inicializēta',13); g.kamerasStatuss.pack()
     label(cam,'MobileNet-SSD',10,SECONDARY).pack(pady=8)
     # Kompakta statistika: kopsavilkums, grafiks, tabula un sesijas.
