@@ -7,6 +7,8 @@ if not TEST_MODE:
     import RPi.GPIO as GPIO
     import spidev
     import dht11
+
+
 # ==========================================
 # MCP3008 ADC
 # ==========================================
@@ -127,7 +129,7 @@ def drosiNolasitSensoru(funkcija, nosaukums):
         return None
     
 # Visu sensoru datu nolasīšana
-def nolasitSensorus(klatbutne=None):
+def nolasitSensorus(klatbutne=None):  #klatbutne=none ir lai varetu izsaukt funkciju ari ja cilveka klatbutne nav pieejama
 
     return {
         "temperatura": drosiNolasitSensoru(

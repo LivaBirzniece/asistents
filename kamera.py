@@ -10,7 +10,7 @@ net = None
 def inicializetKameru():
     global kamera, net
 
-    net = cv2.dnn.readNetFromCaffe(
+    net = cv2.dnn.readNetFromCaffe(   #ir OpenCV funkcija, kas ielādē iepriekš apmācītu neironu tīkla modeli Caffe formātā.
         str(BASE_DIR / "deploy.prototxt"),
         str(BASE_DIR / "mobilenet_iter_73000.caffemodel")
     )

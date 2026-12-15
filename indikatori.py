@@ -128,7 +128,7 @@ def raditTM1637(atlikusaisLaiks):
     if TEST_MODE:
         return
 
-    atlikusaisLaiks = max(0, min(5999, atlikusaisLaiks))
+    atlikusaisLaiks = max(0, min(5999, atlikusaisLaiks)) #5999 - nelauj parsniegt 5999 sekundes
 
     minutes = atlikusaisLaiks // 60
     sekundes = atlikusaisLaiks % 60

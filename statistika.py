@@ -180,7 +180,7 @@ def iegutMerijumuStatistiku(sensors):
     }
 # Grafiku datu vēsture
 grafikuVesture = {
-    "temperatura": deque(maxlen=60),
+    "temperatura": deque(maxlen=60),   #deque tiek izmantots lai rinda saglabatos tikai pedejie 60 merijumi
     "mitrums": deque(maxlen=60),
     "gaisma": deque(maxlen=60),
     "skana": deque(maxlen=60),

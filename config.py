@@ -79,9 +79,9 @@ BRIDINAJUMU_SKANA = True
 
 DB_ENABLED = True
 
-DB_HOST = "127.0.0.1"
+DB_HOST = "192.168.8.28"
 DB_PORT = 3306
-DB_USER = "root"
+DB_USER = "asistents"
 DB_PASSWORD = "Liva19801986"
 DB_NAME = "macibu_asistents"
 
