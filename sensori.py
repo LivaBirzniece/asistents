@@ -34,7 +34,11 @@ def nolasitGaismu():
     if TEST_MODE:
         return random.randint(200, 900)
     
-    return read_analog_signal(GAISMA)
+    adc = read_analog_signal(GAISMA)
+
+    gaisma = (1023 - adc) * 100 / 1023
+
+    return round(gaisma, 1)
 
 
 # Analogais skaņas sensors

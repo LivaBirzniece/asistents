@@ -44,7 +44,7 @@ def noteiktKlatbutni(kamerasAttels, kamerasStatuss):
 
     augstums, platums = attels.shape[:2]
 
-    blob = cv2.dnn.blobFromImage(
+    blob = cv2.dnn.blobFromImage(   #blob ir neironu tiklam sagatvots attels daudzdimensiju skaitlu masiva forma
         attels,
         0.007843,
         (300, 300),
