@@ -909,11 +909,11 @@ def atjaunotDatus():
     )
 
     gaismaLabel.config(
-        text=f'{dati["gaisma"]} / 1023' if dati["gaisma"] is not None else "Nav datu"
+        text=f'{dati["gaisma"]}%' if dati["gaisma"] is not None else "Nav datu"
     )
 
     skanaLabel.config(
-        text=f'{dati["skana"]} / 1023' if dati["skana"] is not None else "Nav datu"
+        text=f'{dati["skana"]}%' if dati["skana"] is not None else "Nav datu"
     )
 
     # Vides kvalitātes attēlošana

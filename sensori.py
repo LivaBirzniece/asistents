@@ -32,7 +32,7 @@ def read_analog_signal(channel, device=0):
 # Analogais gaismas sensors
 def nolasitGaismu():
     if TEST_MODE:
-        return random.randint(200, 900)
+        return random.randint(20, 90)
     
     adc = read_analog_signal(GAISMA)
 
@@ -44,7 +44,7 @@ def nolasitGaismu():
 # Analogais skaņas sensors
 def nolasitSkanu():
     if TEST_MODE:
-        return random.randint(100, 800)
+        return random.randint(10, 80)
 
     spi = spidev.SpiDev()
     spi.open(0, 0)
@@ -71,7 +71,7 @@ def nolasitSkanu():
 
         amplituda = maksimums - minimums
 
-        return amplituda
+        return round(amplituda * 100 / 1023, 1)
 
     finally:
         spi.close()
