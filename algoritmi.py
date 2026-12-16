@@ -33,12 +33,12 @@ def analizetVidi(dati):
         ieteikumi.append("Pārāk augsts gaisa mitrums")
 
     # Apgaismojuma pārbaude
-    if gaisma < 400:
+    if gaisma < 40:
         kvalitate -= 25
         ieteikumi.append("Uzlabot apgaismojumu")
 
     # Trokšņa pārbaude
-    if skana > 600:
+    if skana > 60:
         kvalitate -= 25
         ieteikumi.append("Samazināt apkārtējo troksni")
 
@@ -121,8 +121,8 @@ nederigieMerijumi = {}
 sensoruRobežas = {
     "temperatura": (-40, 100),
     "mitrums": (0, 100),
-    "gaisma": (0, 1023),
-    "skana": (0, 1023)
+    "gaisma": (0, 100),
+    "skana": (0, 100)
 }
 
 

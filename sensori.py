@@ -7,6 +7,8 @@ if not TEST_MODE:
     import RPi.GPIO as GPIO
     import spidev
     import dht11
+
+
 # ==========================================
 # MCP3008 ADC
 # ==========================================
@@ -30,15 +32,19 @@ def read_analog_signal(channel, device=0):
 # Analogais gaismas sensors
 def nolasitGaismu():
     if TEST_MODE:
-        return random.randint(200, 900)
+        return random.randint(20, 90)
     
-    return read_analog_signal(GAISMA)
+    adc = read_analog_signal(GAISMA)
+
+    gaisma = (1023 - adc) * 100 / 1023
+
+    return round(gaisma, 1)
 
 
 # Analogais skaņas sensors
 def nolasitSkanu():
     if TEST_MODE:
-        return random.randint(100, 800)
+        return random.randint(10, 80)
 
     spi = spidev.SpiDev()
     spi.open(0, 0)
@@ -65,7 +71,7 @@ def nolasitSkanu():
 
         amplituda = maksimums - minimums
 
-        return amplituda
+        return round(amplituda * 100 / 1023, 1)
 
     finally:
         spi.close()
@@ -127,7 +133,7 @@ def drosiNolasitSensoru(funkcija, nosaukums):
         return None
     
 # Visu sensoru datu nolasīšana
-def nolasitSensorus(klatbutne=None):
+def nolasitSensorus(klatbutne=None):  #klatbutne=none ir lai varetu izsaukt funkciju ari ja cilveka klatbutne nav pieejama
 
     return {
         "temperatura": drosiNolasitSensoru(

@@ -62,7 +62,7 @@ def izveidotGUI(macibuIlgums, pauzesIlgums, saktMacities, saktPauzi, apturetSesi
     g.pauzesPoga.pack(side="left", padx=4)    
     sensors=tk.Frame(parskatsTab,bg=BG); sensors.pack(fill='x',padx=6,pady=4)
     for c in range(2): sensors.columnconfigure(c,weight=1,uniform='sensor')
-    for i,(name,attr) in enumerate([('Temperatūra','temperaturaLabel'),('Gaisa mitrums','mitrumsLabel'),('Apgaismojums (ADC)','gaismaLabel'),('Troksnis (ADC)','skanaLabel')]):
+    for i,(name,attr) in enumerate([('Temperatūra','temperaturaLabel'),('Gaisa mitrums','mitrumsLabel'),('Apgaismojums (%)','gaismaLabel'),('Troksnis (%)','skanaLabel')]):
         p=card(sensors); p.grid(row=i//2,column=i%2,sticky='nsew',padx=4,pady=4)
         label(p,name,11,SECONDARY).pack(anchor='w')
         w=label(p,'—',23,bold=True); w.pack(anchor='w',pady=(3,0)); setattr(g,attr,w)
@@ -81,7 +81,7 @@ def izveidotGUI(macibuIlgums, pauzesIlgums, saktMacities, saktPauzi, apturetSesi
     g.statVidejaKvalitate=label(summary,'Vidējā vides kvalitāte: —',13,bold=True); g.statVidejaKvalitate.pack(side='left')
     g.statMerijumuSkaits=label(summary,'Mērījumu skaits: 0',11,SECONDARY); g.statMerijumuSkaits.pack(side='right')
     graph=card(statistikaTab); graph.pack(fill='both',expand=True,padx=10,pady=5)
-    g.grafikuVeidi={'Temperatūra (°C)':'temperatura','Mitrums (%)':'mitrums','Apgaismojums (ADC)':'gaisma','Troksnis (ADC)':'skana','Vides kvalitāte (%)':'kvalitate'}
+    g.grafikuVeidi={'Temperatūra (°C)':'temperatura','Mitrums (%)':'mitrums','Apgaismojums (%)':'gaisma','Troksnis (%)':'skana','Vides kvalitāte (%)':'kvalitate'}
     g.grafikaIzvele=tk.StringVar(value='Temperatūra (°C)')
     combo=ttk.Combobox(graph,textvariable=g.grafikaIzvele,values=list(g.grafikuVeidi),state='readonly',width=28); combo.pack(anchor='w')
     g.grafikaCanvas=tk.Canvas(graph,bg=PANEL,height=180,highlightthickness=0); g.grafikaCanvas.pack(fill='both',expand=True,pady=3)
