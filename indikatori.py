@@ -88,7 +88,7 @@ def inicializetLCD():
 # Teksta attēlošana uz LCD
 def raditLCD(pirmaRinda, otraRinda="", piespiedu=False):
 
-    if TEST_MODE:
+    if TEST_MODE or lcd is None:
         return
 
     if pazinojumsAktivs and not piespiedu:
@@ -103,7 +103,7 @@ def raditLCD(pirmaRinda, otraRinda="", piespiedu=False):
 
 # LCD notīrīšana
 def notiritLCD():
-    if TEST_MODE:
+    if TEST_MODE or lcd is None:
         return
 
     lcd.clear()
