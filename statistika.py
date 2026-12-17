@@ -68,7 +68,6 @@ def formatetLaiku(sekundes):
 # Sensoru datu statistika
 sensoruVesture = {
     "temperatura": [],
-    "mitrums": [],
     "gaisma": [],
     "skana": []
 }
@@ -79,21 +78,18 @@ merijumuSkaits = 0
 
 veiksmigieMerijumi = {
     "temperatura": 0,
-    "mitrums": 0,
     "gaisma": 0,
     "skana": 0
 }
 
 aizvietotieMerijumi = {
     "temperatura": 0,
-    "mitrums": 0,
     "gaisma": 0,
     "skana": 0
 }
 
 nederigieMerijumi = {
     "temperatura": 0,
-    "mitrums": 0,
     "gaisma": 0,
     "skana": 0
 }
@@ -181,7 +177,6 @@ def iegutMerijumuStatistiku(sensors):
 # Grafiku datu vēsture
 grafikuVesture = {
     "temperatura": deque(maxlen=60),   #deque tiek izmantots lai rinda saglabatos tikai pedejie 60 merijumi
-    "mitrums": deque(maxlen=60),
     "gaisma": deque(maxlen=60),
     "skana": deque(maxlen=60),
     "kvalitate": deque(maxlen=60)
@@ -195,7 +190,7 @@ def uzkratGrafikuDatus(
     videjaKvalitate
 ):
 
-    for sensors in ("temperatura", "mitrums",
+    for sensors in ("temperatura",
                     "gaisma", "skana"):
 
         grafikuVesture[sensors].append((

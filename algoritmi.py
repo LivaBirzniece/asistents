@@ -7,39 +7,30 @@ def analizetVidi(dati):
     ieteikumi = []
 
     temperatura = dati["temperatura"]
-    mitrums = dati["mitrums"]
     gaisma = dati["gaisma"]
     skana = dati["skana"]
 
-    if None in (temperatura, mitrums, gaisma, skana):
+    if None in (temperatura, gaisma, skana):
         return None, ["Nav pieejami visi sensoru dati"]
 
     # Temperatūras pārbaude
     if temperatura < 20:
-        kvalitate -= 25
+        kvalitate -= 100/3
         ieteikumi.append("Telpā ir pārāk auksts")
 
     elif temperatura > 24:
-        kvalitate -= 25
+        kvalitate -= 100/3
         ieteikumi.append("Telpā ir pārāk silts")
 
-    # Gaisa mitruma pārbaude
-    if mitrums < 40:
-        kvalitate -= 25
-        ieteikumi.append("Gaiss ir pārāk sauss")
-
-    elif mitrums > 60:
-        kvalitate -= 25
-        ieteikumi.append("Pārāk augsts gaisa mitrums")
 
     # Apgaismojuma pārbaude
     if gaisma < 40:
-        kvalitate -= 25
+        kvalitate -= 100/3
         ieteikumi.append("Uzlabot apgaismojumu")
 
     # Trokšņa pārbaude
     if skana > 60:
-        kvalitate -= 25
+        kvalitate -= 100/3
         ieteikumi.append("Samazināt apkārtējo troksni")
 
     return kvalitate, ieteikumi
@@ -78,7 +69,6 @@ def noteiktKritiskosApstaklus(dati):
     problemas = []
 
     temperatura = dati.get("temperatura")
-    mitrums = dati.get("mitrums")
     gaisma = dati.get("gaisma")
     skana = dati.get("skana")
 
@@ -89,14 +79,6 @@ def noteiktKritiskosApstaklus(dati):
 
         elif temperatura > KRITISKA_TEMP_MAX:
             problemas.append("Augsta temp.")
-
-    if mitrums is not None:
-
-        if mitrums < KRITISKA_MITRUMS_MIN:
-            problemas.append("Sauss gaiss")
-
-        elif mitrums > KRITISKA_MITRUMS_MAX:
-            problemas.append("Augsts mitrums")
 
     if gaisma is not None:
 
@@ -120,7 +102,6 @@ nederigieMerijumi = {}
 # Pieļaujamās sensoru vērtību robežas
 sensoruRobežas = {
     "temperatura": (-40, 100),
-    "mitrums": (0, 100),
     "gaisma": (0, 100),
     "skana": (0, 100)
 }

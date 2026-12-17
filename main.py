@@ -30,6 +30,8 @@ manualaPauze = False
 manualaisAtlikums = 0.0
 saglabataisLaiks = 0
 
+ieprieksejaisTouch = False
+
 # Taimera mainīgie
 macibuIlgums = lokalieIestatijumi.get(
     "macibu_ilgums", MACIBU_LAIKS
@@ -199,6 +201,23 @@ def parbauditPogu():
 
 ieprieksejaEncoderPoga = False
 
+def parbauditTouch():
+    global ieprieksejaisTouch
+
+    pieskariens = vadiba.nolasitTouch()
+
+    if pieskariens and not ieprieksejaisTouch:
+
+        if not automatiskaPauze:
+
+            if not aktivs or pauze:
+                saktMacities()
+            else:
+                saktPauzi()
+
+    ieprieksejaisTouch = pieskariens
+
+    logs.after(50, parbauditTouch)
 
 def parbauditEncoder():
     global ieprieksejaEncoderPoga
@@ -656,7 +675,7 @@ def apstradatDatus(dati):
 
     apstradatieDati = dati.copy()
 
-    for sensors in ("temperatura", "mitrums",
+    for sensors in ("temperatura",
                     "gaisma", "skana"):
 
         jaunais = dati.get(sensors)
@@ -896,18 +915,11 @@ def atjaunotDatus():
     )
 
     temperatura = dati["temperatura"]
-    mitrums = dati["mitrums"]
 
     temperaturaLabel.config(
         text=f"{temperatura} °C"
         if temperatura is not None else "Nav datu"
     )
-
-    mitrumsLabel.config(
-        text=f"{mitrums}%"
-        if mitrums is not None else "Nav datu"
-    )
-
     gaismaLabel.config(
         text=f'{dati["gaisma"]}%' if dati["gaisma"] is not None else "Nav datu"
     )
@@ -1272,7 +1284,6 @@ guiVidesBridinajumi.set(videsBridinajumi)
 guiBridinajumuSkana.set(bridinajumuSkana)
 iestatijumuStatuss = ui.iestatijumuStatuss
 temperaturaLabel = ui.temperaturaLabel
-mitrumsLabel = ui.mitrumsLabel
 gaismaLabel = ui.gaismaLabel
 skanaLabel = ui.skanaLabel
 statMacibuLaiks = ui.statMacibuLaiks
@@ -1300,5 +1311,6 @@ parbauditKlatbutni()
 parbauditPogu()
 parbauditEncoder()
 atjaunotLCDTaimeri()
+parbauditTouch()
 
 logs.mainloop()

@@ -22,7 +22,6 @@ apakssadalas = {
 
     "Sensoru dati": [
         "Temperatura",
-        "Mitrums",
         "Apgaismojums",
         "Troksnis",
         "Klatbutne",
@@ -38,7 +37,6 @@ apakssadalas = {
     "Statistika": [
         "Videja kvalitate",
         "Videja temp.",
-        "Videjais mitrums",
         "Videja gaisma",
         "Videjais troksnis",
         "Merijumu skaits",
@@ -122,10 +120,6 @@ def raditSensoruDatus(dati):
         vertiba = dati.get("temperatura")
         vieniba = " C"
 
-    elif aktivaisSkats == "Mitrums":
-        vertiba = dati.get("mitrums")
-        vieniba = "%"
-
     elif aktivaisSkats == "Apgaismojums":
         vertiba = dati.get("gaisma")
         vieniba = ""
@@ -200,7 +194,6 @@ def raditVidesDatus(kvalitate, ieteikumi):
             "Telpā ir pārāk auksts": "Parak auksts",
             "Telpā ir pārāk silts": "Parak silts",
             "Gaiss ir pārāk sauss": "Parak sauss",
-            "Pārāk augsts gaisa mitrums": "Parak mitrs",
             "Uzlabot apgaismojumu": "Parak tumss",
             "Samazināt apkārtējo troksni": "Parak skali",
             "Nav pieejami visi sensoru dati": "Trukst datu"
@@ -315,7 +308,6 @@ def raditStatistiku():
 
     sensoruSkati = {
         "Videja temp.": ("temperatura", " C"),
-        "Videjais mitrums": ("mitrums", "%"),
         "Videja gaisma": ("gaisma", " ADC"),
         "Videjais troksnis": ("skana", " ADC")
     }

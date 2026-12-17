@@ -18,6 +18,8 @@ def inicializetVadibu():
     # Atsevišķā poga
     GPIO.setup(BUTTON, GPIO.IN, pull_up_down=GPIO.PUD_UP)
 
+    GPIO.setup(TOUCH, GPIO.IN)
+
     # Rotary encoder
     GPIO.setup(ENCODER_CLK, GPIO.IN, pull_up_down=GPIO.PUD_UP)
     GPIO.setup(ENCODER_DT, GPIO.IN, pull_up_down=GPIO.PUD_UP)
@@ -25,6 +27,11 @@ def inicializetVadibu():
 
     ieprieksejaisCLK = GPIO.input(ENCODER_CLK)
 
+def nolasitTouch():
+    if TEST_MODE:
+        return False
+
+    return GPIO.input(TOUCH) == GPIO.HIGH
 
 # Atsevišķās pogas nolasīšana
 def nolasitPogu():

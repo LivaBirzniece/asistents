@@ -6,7 +6,6 @@ from config import *
 if not TEST_MODE:
     import RPi.GPIO as GPIO
     import spidev
-    import dht11
 
 
 # ==========================================
@@ -108,18 +107,6 @@ def nolasitTemperaturu():
 
     return round(temperatura, 1)
 
-# Digitālais mitruma sensors - DHT11
-def nolasitMitrumu():
-    if TEST_MODE:
-        return random.randint(30, 70)
-
-    sensors = dht11.DHT11(pin=DHT11)
-    rezultats = sensors.read()
-
-    if rezultats.is_valid():
-        return rezultats.humidity
-
-    return None
 
 def drosiNolasitSensoru(funkcija, nosaukums):
 
@@ -139,11 +126,6 @@ def nolasitSensorus(klatbutne=None):  #klatbutne=none ir lai varetu izsaukt funk
         "temperatura": drosiNolasitSensoru(
             nolasitTemperaturu,
             "Temperatūra"
-        ),
-
-        "mitrums": drosiNolasitSensoru(
-            nolasitMitrumu,
-            "Mitrums"
         ),
 
         "gaisma": drosiNolasitSensoru(

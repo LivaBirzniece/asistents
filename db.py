@@ -35,13 +35,11 @@ def inicializetDatubazi():
                 id INT AUTO_INCREMENT PRIMARY KEY,
                 laiks DATETIME DEFAULT CURRENT_TIMESTAMP,
                 temperatura FLOAT,
-                mitrums FLOAT,
                 gaisma FLOAT,
                 skana FLOAT,
                 klatbutne BOOLEAN,
                 kvalitate FLOAT,
                 temperatura_statuss VARCHAR(15),
-                mitrums_statuss VARCHAR(15),
                 gaisma_statuss VARCHAR(15),
                 skana_statuss VARCHAR(15)
             )
@@ -114,29 +112,25 @@ def saglabatMerijumu(dati, kvalitate, datuKvalitate):
         cursor.execute("""
             INSERT INTO merijumi (
                 temperatura,
-                mitrums,
                 gaisma,
                 skana,
                 klatbutne,
                 kvalitate,
                 temperatura_statuss,
-                mitrums_statuss,
                 gaisma_statuss,
                 skana_statuss
             )
             VALUES (
                 %s, %s, %s, %s, %s,
-                %s, %s, %s, %s, %s
+                %s, %s, %s
             )
         """, (
             dati.get("temperatura"),
-            dati.get("mitrums"),
             dati.get("gaisma"),
             dati.get("skana"),
             dati.get("klatbutne"),
             kvalitate,
             datuKvalitate.get("temperatura"),
-            datuKvalitate.get("mitrums"),
             datuKvalitate.get("gaisma"),
             datuKvalitate.get("skana")
         ))

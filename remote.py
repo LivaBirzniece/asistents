@@ -23,10 +23,6 @@ def atjaunotDatus():
             text=formatetVertibu(dati["temperatura"], "°C")
         )
 
-        mitrumsLabel.config(
-            text=formatetVertibu(dati["mitrums"], "%")
-        )
-
         gaismaLabel.config(
             text=formatetVertibu(dati["gaisma"], "ADC")
         )
@@ -187,7 +183,6 @@ def izveidotRindu(nosaukums, rinda):
 sensoruPanelis.columnconfigure(1, weight=1)
 
 temperaturaLabel = izveidotRindu("Temperatūra", 0)
-mitrumsLabel = izveidotRindu("Mitrums", 1)
 gaismaLabel = izveidotRindu("Apgaismojums", 2)
 skanaLabel = izveidotRindu("Troksnis", 3)
 kvalitateLabel = izveidotRindu("Vides kvalitāte", 4)
