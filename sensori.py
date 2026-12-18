@@ -7,6 +7,16 @@ if not TEST_MODE:
     import RPi.GPIO as GPIO
     import spidev
 
+    if SOFTWARE_SPI:
+        from gpiozero import MCP3008
+
+        temperaturasADC = MCP3008(
+            channel=TEMPERATURA,
+            clock_pin=ADC2_CLK,
+            miso_pin=ADC2_DOUT,
+            mosi_pin=ADC2_DIN,
+            select_pin=ADC2_CS
+        )
 
 # ==========================================
 # MCP3008 ADC
@@ -81,7 +91,10 @@ def nolasitTemperaturu():
     if TEST_MODE:
         return round(random.uniform(18, 28), 1)
 
-    adc = read_analog_signal(TEMPERATURA, 1)
+    if SOFTWARE_SPI:
+        adc = round(temperaturasADC.value * 1023)
+    else:
+        adc = read_analog_signal(TEMPERATURA, 1)
 
     # Nederīgas ADC vērtības pārbaude
     if adc <= 0 or adc >= 1023:

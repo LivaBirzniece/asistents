@@ -2,6 +2,13 @@ from pathlib import Path
 
 TEST_MODE = True
 
+SOFTWARE_SPI = True
+
+ADC2_CLK = 12
+ADC2_DOUT = 25
+ADC2_DIN = 20
+ADC2_CS = 16
+
 # Kameras iestatījumi
 CAMERA_INDEX = 0
 CONFIDENCE = 0.5
