@@ -33,7 +33,7 @@ def analizetVidi(dati):
         kvalitate -= 100/3
         ieteikumi.append("Samazināt apkārtējo troksni")
 
-    return kvalitate, ieteikumi
+    return round(kvalitate), ieteikumi
 
 # Datu izlīdzināšanas algoritms
 def izlidzinasana(a, b, delta=0.5):
