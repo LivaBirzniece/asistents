@@ -2,13 +2,16 @@ from config import *
 
 if not TEST_MODE:
     import RPi.GPIO as GPIO
+    from gpiozero import RotaryEncoder
 
-ieprieksejaisCLK = None
+encoder = None
+ieprieksejieSoli = 0
+
 
 
 # Vadības ierīču inicializēšana
 def inicializetVadibu():
-    global ieprieksejaisCLK
+    global encoder, ieprieksejieSoli
 
     if TEST_MODE:
         return
@@ -18,13 +21,20 @@ def inicializetVadibu():
     # Atsevišķā poga
     GPIO.setup(BUTTON, GPIO.IN, pull_up_down=GPIO.PUD_UP)
 
-    GPIO.setup(TOUCH, GPIO.IN)
-
     # Rotary encoder
-    GPIO.setup(ENCODER_CLK, GPIO.IN, pull_up_down=GPIO.PUD_UP)
-    GPIO.setup(ENCODER_DT, GPIO.IN, pull_up_down=GPIO.PUD_UP)
+    encoder = RotaryEncoder(
+        a=ENCODER_CLK,
+        b=ENCODER_DT,
+        max_steps=0
+    )
+
+    ieprieksejieSoli = encoder.steps
+
+    # Rotary encoder poga
     GPIO.setup(ENCODER_SW, GPIO.IN, pull_up_down=GPIO.PUD_UP)
 
+    # Pieskāriena sensors
+    GPIO.setup(TOUCH, GPIO.IN)
     ieprieksejaisCLK = GPIO.input(ENCODER_CLK)
 
 def nolasitTouch():
@@ -43,26 +53,22 @@ def nolasitPogu():
 
 # Rotary encoder pagriešanas noteikšana
 def nolasitRotaciju():
-    global ieprieksejaisCLK
+    global ieprieksejieSoli
 
-    if TEST_MODE:
+    if TEST_MODE or encoder is None:
         return 0
 
-    clk = GPIO.input(ENCODER_CLK)
-    dt = GPIO.input(ENCODER_DT)
+    pasreizejieSoli = encoder.steps
 
-    virziens = 0
+    if pasreizejieSoli > ieprieksejieSoli:
+        ieprieksejieSoli += 1
+        return 1
 
-    if clk != ieprieksejaisCLK and clk == GPIO.LOW:
-        if dt != clk:
-            virziens = 1
-        else:
-            virziens = -1
+    elif pasreizejieSoli < ieprieksejieSoli:
+        ieprieksejieSoli -= 1
+        return -1
 
-    ieprieksejaisCLK = clk
-
-    return virziens
-
+    return 0
 
 # Rotary encoder pogas nolasīšana
 def nolasitEncoderPogu():
@@ -70,3 +76,10 @@ def nolasitEncoderPogu():
         return False
 
     return GPIO.input(ENCODER_SW) == GPIO.LOW
+
+def aizvertVadibu():
+    global encoder
+
+    if encoder is not None:
+        encoder.close()
+        encoder = None

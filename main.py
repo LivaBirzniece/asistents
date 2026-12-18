@@ -197,6 +197,10 @@ def parbauditPogu():
 
     ieprieksejaPoga = nospiesta
 
+    if nospiesta and not ieprieksejaPoga:
+        print("Nospiesta +5 min poga")
+        pagarinatLaiku()
+        
     logs.after(50, parbauditPogu)
 
 ieprieksejaEncoderPoga = False
@@ -995,6 +999,7 @@ def aizvertProgrammu():
 
     indikatori.notiritLCD()
     indikatori.izslegtTM1637()
+    vadiba.aizvertVadibu()
 
     if not TEST_MODE:
         GPIO.cleanup()
