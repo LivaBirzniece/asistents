@@ -7,6 +7,8 @@ if not TEST_MODE:
     import RPi.GPIO as GPIO
     import spidev
 
+
+    #izmanto atsevisku programmaturas spi kopni otra adc parveidotaja vadibai
     if SOFTWARE_SPI:
         from gpiozero import MCP3008
 
@@ -28,9 +30,12 @@ def read_analog_signal(channel, device=0):
     spi.max_speed_hz = 1000000
 
     try:
+        #izveido adc komandu, noradot nolasamo kanalu
         cmd = [1, (8 + channel) << 4, 0]
+        #nosuta komandu adc un sanem atbildi
         response = spi.xfer2(cmd)
 
+        #apvieno sanemtos bitus 10 bitu vertiba (0-1023)
         adc_out = ((response[1] & 3) << 8) + response[2]
 
         return adc_out
@@ -45,12 +50,15 @@ def nolasitGaismu():
     
     adc = read_analog_signal(GAISMA)
 
+    #apgriez adc vertibu un parveido procentos
     gaisma = (1023 - adc) * 100 / 1023
 
     return round(gaisma, 1)
 
 
 # Analogais skaņas sensors
+
+#nosaka signala amplitudu pec lielakas un mazakas nolasitas vertibas starpibas
 def nolasitSkanu():
     if TEST_MODE:
         return random.randint(10, 80)
@@ -109,7 +117,7 @@ def nolasitTemperaturu():
     if pretestiba <= 0:
         return None
 
-    # Temperatūras aprēķins Kelvinos
+    # Temperatūras aprēķins Kelvinos ar beta vienadojumu
     kelvini = 1 / (
         1 / NTC_T0
         + math.log(pretestiba / NTC_R0) / NTC_BETA

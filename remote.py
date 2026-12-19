@@ -63,7 +63,7 @@ def atjaunotDatus():
             foreground="red"
         )
 
-    logs.after(10000, atjaunotDatus)
+    logs.after(1000, atjaunotDatus)
 
 
 def ieladetIestatijumus():
@@ -160,7 +160,7 @@ def atjaunotStatistiku():
 def periodiskiAtjaunotStatistiku():
     if cilnes.select() == str(statPanelis):
         atjaunotStatistiku()
-    logs.after(10000, periodiskiAtjaunotStatistiku)
+    logs.after(1000, periodiskiAtjaunotStatistiku)
 
 
 def mainitCilni(event=None):
@@ -353,7 +353,7 @@ if DB_ENABLED:
 
     ieladetIestatijumus()
     atjaunotDatus()
-    logs.after(10000, periodiskiAtjaunotStatistiku)
+    logs.after(1000, periodiskiAtjaunotStatistiku)
 
 else:
 

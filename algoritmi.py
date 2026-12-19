@@ -1,6 +1,7 @@
 from config import *
 import math
 
+
 def analizetVidi(dati):
 
     kvalitate = 100
@@ -36,6 +37,7 @@ def analizetVidi(dati):
     return round(kvalitate), ieteikumi
 
 # Datu izlīdzināšanas algoritms
+# samazina straujas sensoru vertibu svarstibas, izmantojot ieprieksejo un jaunako merijumu
 def izlidzinasana(a, b, delta=0.5):
 
     if a is None:
