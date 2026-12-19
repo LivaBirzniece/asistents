@@ -1,6 +1,7 @@
 import tkinter as tk
 from tkinter import ttk
 import db
+import grafiki
 
 from config import DB_ENABLED
 
@@ -10,7 +11,7 @@ def formatetVertibu(vertiba, vieniba=""):
     if vertiba is None:
         return "Nav datu"
 
-    return f"{vertiba:.1f} {vieniba}"
+    return f"{vertiba:.1f} {vieniba}".strip()
 
 
 def atjaunotDatus():
@@ -24,15 +25,17 @@ def atjaunotDatus():
         )
 
         gaismaLabel.config(
-            text=formatetVertibu(dati["gaisma"], "ADC")
+            text=formatetVertibu(dati["gaisma"], "%")
         )
 
         skanaLabel.config(
-            text=formatetVertibu(dati["skana"], "ADC")
+            text=formatetVertibu(dati["skana"], "%")
         )
 
         kvalitateLabel.config(
-            text=formatetVertibu(dati["kvalitate"], "%")
+            text=f'{dati["kvalitate"]:.0f} %'
+            if dati["kvalitate"] is not None
+            else "Nav datu"
         )
 
         if dati["klatbutne"] is None:
@@ -118,19 +121,71 @@ def nosutitIestatijumus():
         )
 
 
+# Vides statistika
+vesture = []
+
+def atjaunotGrafiku(event=None):
+    nosaukums = grafikaIzvele.get()
+    sensors = grafikuVeidi[nosaukums]
+    dati = [(None, rinda[sensors]) for rinda in vesture]
+    grafiki.zimetGrafiku(grafikaCanvas, dati, nosaukums)
+
+
+def atjaunotStatistiku():
+    global vesture
+    dati = db.nolasitStatistiku()
+    if dati is None:
+        statStatusLabel.config(text="Statistika nav pieejama")
+        return
+    for sensors, nosaukums in sensoruNosaukumi.items():
+        statTabula.item(sensors, values=(
+            nosaukums,
+            formatetVertibu(dati[sensors + "_min"]),
+            formatetVertibu(dati[sensors + "_avg"]),
+            formatetVertibu(dati[sensors + "_max"])
+        ))
+    kvalitate = dati["videja_kvalitate"]
+    statKvalitateLabel.config(text="Vidējā vides kvalitāte: " + (
+        f"{kvalitate:.0f}%" if kvalitate is not None else "—"))
+    statSkaitsLabel.config(text=f"Mērījumu skaits: {dati['merijumu_skaits']}")
+    jaunieDati = db.nolasitVesturi(60)
+    if jaunieDati is None:
+        statStatusLabel.config(text="Neizdevās nolasīt grafika datus")
+        return
+    vesture = jaunieDati
+    statStatusLabel.config(text="Statistika atjaunota")
+    atjaunotGrafiku()
+
+
+def periodiskiAtjaunotStatistiku():
+    if cilnes.select() == str(statPanelis):
+        atjaunotStatistiku()
+    logs.after(10000, periodiskiAtjaunotStatistiku)
+
+
+def mainitCilni(event=None):
+    if DB_ENABLED and cilnes.select() == str(statPanelis):
+        atjaunotStatistiku()
+
+
 # Grafiskā saskarne
+
 
 logs = tk.Tk()
 
 logs.title("Mācību asistents — attālinātā vadība")
-logs.geometry("480x550")
-logs.resizable(False, False)
+logs.geometry("800x750")
+logs.minsize(580, 600)
 
 style = ttk.Style()
 style.theme_use("clam")
 
-panelis = ttk.Frame(logs, padding=20)
-panelis.pack(fill="both", expand=True)
+cilnes = ttk.Notebook(logs)
+cilnes.pack(fill="both", expand=True)
+panelis = ttk.Frame(cilnes, padding=20)
+statPanelis = ttk.Frame(cilnes, padding=20)
+cilnes.add(panelis, text="Pārskats")
+cilnes.add(statPanelis, text="Statistika")
 
 ttk.Label(
     panelis,
@@ -245,12 +300,60 @@ statusLabel = ttk.Label(panelis, text="")
 statusLabel.pack()
 
 
+# Statistikas cilne
+
+ttk.Label(statPanelis, text="Vides statistika",
+          font=("Arial", 19, "bold")).pack(pady=(0, 15))
+statKvalitateLabel = ttk.Label(statPanelis, text="Vidējā vides kvalitāte: —")
+statKvalitateLabel.pack(pady=5)
+statSkaitsLabel = ttk.Label(statPanelis, text="Mērījumu skaits: —")
+statSkaitsLabel.pack(pady=5)
+
+sensoruNosaukumi = {
+    "temperatura": "Temperatūra (°C)",
+    "gaisma": "Apgaismojums (%)",
+    "skana": "Troksnis (%)"
+}
+statTabula = ttk.Treeview(statPanelis,
+    columns=("sensors", "min", "avg", "max"), show="headings", height=3)
+for kolonna, nosaukums in (("sensors", "Sensors"), ("min", "Minimums"),
+                           ("avg", "Vidējā"), ("max", "Maksimums")):
+    statTabula.heading(kolonna, text=nosaukums)
+    statTabula.column(kolonna, width=170 if kolonna == "sensors" else 100,
+                      anchor="w" if kolonna == "sensors" else "center")
+for sensors, nosaukums in sensoruNosaukumi.items():
+    statTabula.insert("", "end", iid=sensors, values=(nosaukums, "—", "—", "—"))
+statTabula.pack(fill="x", pady=15)
+
+grafikuVeidi = {
+    "Temperatūra (°C)": "temperatura",
+    "Apgaismojums (%)": "gaisma",
+    "Troksnis (%)": "skana",
+    "Vides kvalitāte (%)": "kvalitate"
+}
+grafikaIzvele = tk.StringVar(value="Temperatūra (°C)")
+grafikaIzvelne = ttk.Combobox(statPanelis, textvariable=grafikaIzvele,
+    values=list(grafikuVeidi), state="readonly")
+grafikaIzvelne.pack(pady=10)
+grafikaIzvelne.bind("<<ComboboxSelected>>", atjaunotGrafiku)
+
+grafikaCanvas = tk.Canvas(statPanelis, bg="#111827", height=280, highlightthickness=0)
+grafikaCanvas.pack(fill="both", expand=True, pady=10)
+grafikaCanvas.bind("<Configure>", atjaunotGrafiku)
+ttk.Label(statPanelis, text="Zils: pēdējie 60 datubāzes mērījumi").pack()
+ttk.Button(statPanelis, text="Atjaunot statistiku", command=atjaunotStatistiku,
+           state="normal" if DB_ENABLED else "disabled").pack(pady=10)
+statStatusLabel = ttk.Label(statPanelis, text="" if DB_ENABLED else "Datubāze nav aktivizēta")
+statStatusLabel.pack()
+cilnes.bind("<<NotebookTabChanged>>", mainitCilni)
+
 # Programmas palaišana
 
 if DB_ENABLED:
 
     ieladetIestatijumus()
     atjaunotDatus()
+    logs.after(10000, periodiskiAtjaunotStatistiku)
 
 else:
 

@@ -343,3 +343,86 @@ def mainitIlgumus(macibuIlgums, pauzesIlgums):
 
         if db is not None:
             db.close()
+
+def nolasitStatistiku():
+
+    if not DB_ENABLED:
+        return None
+
+    db = None
+
+    try:
+
+        db = savienoties()
+        cursor = db.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT
+                MIN(temperatura) AS temperatura_min,
+                AVG(temperatura) AS temperatura_avg,
+                MAX(temperatura) AS temperatura_max,
+
+                MIN(gaisma) AS gaisma_min,
+                AVG(gaisma) AS gaisma_avg,
+                MAX(gaisma) AS gaisma_max,
+
+                MIN(skana) AS skana_min,
+                AVG(skana) AS skana_avg,
+                MAX(skana) AS skana_max,
+
+                AVG(kvalitate) AS videja_kvalitate,
+                COUNT(*) AS merijumu_skaits
+
+            FROM merijumi
+        """)
+
+        return cursor.fetchone()
+
+    except Exception as e:
+
+        print("Statistikas nolasīšanas kļūda:", e)
+        return None
+
+    finally:
+
+        if db is not None:
+            db.close()
+
+def nolasitVesturi(limits=60):
+
+    if not DB_ENABLED:
+        return None
+
+    db = None
+
+    try:
+
+        db = savienoties()
+        cursor = db.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT
+                laiks,
+                temperatura,
+                gaisma,
+                skana,
+                kvalitate
+
+            FROM merijumi
+            ORDER BY id DESC
+            LIMIT %s
+        """, (limits,))
+
+        dati = cursor.fetchall()
+
+        return dati[::-1]
+
+    except Exception as e:
+
+        print("Vēstures nolasīšanas kļūda:", e)
+        return None
+
+    finally:
+
+        if db is not None:
+            db.close()
