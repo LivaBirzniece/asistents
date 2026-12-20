@@ -9,12 +9,17 @@ net = None
 
 def inicializetKameru():
     global kamera, net
-    #ielade ieprieks apmacitu MobileNet-SSD modeli
-    #prototxt satur tikla strukturu, caffemodel - apmacitos svarus
-    net = cv2.dnn.readNetFromCaffe(   #ir OpenCV funkcija, kas ielādē iepriekš apmācītu neironu tīkla modeli Caffe formātā.
-        str(BASE_DIR / "deploy.prototxt"),
-        str(BASE_DIR / "mobilenet_iter_73000.caffemodel")
-    )
+    # Ielādē iepriekš apmācītu MobileNet-SSD modeli.
+    # Failā .prototxt glabājas tīkla struktūra, bet failā .caffemodel – apmācībā iegūtie svari.
+    try:
+        net = cv2.dnn.readNetFromCaffe(
+            str(BASE_DIR / "deploy.prototxt"),
+            str(BASE_DIR / "mobilenet_iter_73000.caffemodel")
+        )
+    except (cv2.error, OSError) as kluda:
+        net = None
+        print("Neizdevās ielādēt kameras modeli:", kluda)
+        return
 
     if platform.system() == "Windows":
         kamera = cv2.VideoCapture(
@@ -30,11 +35,12 @@ def inicializetKameru():
         print("Kamera veiksmigi atverta")
     else:
         print("Neizdevas atvert kameru")
-# Kamera - cilvēka klātbūtnes noteikšana
+# Cilvēka klātbūtnes noteikšana kameras attēlā
 def noteiktKlatbutni(kamerasAttels, kamerasStatuss):
 
-    if kamera is None or not kamera.isOpened():
-        print("Kamera nav atverta")
+    if net is None or kamera is None or not kamera.isOpened():
+        kamerasAttels.config(image="", text="Modelis nav pieejams" if net is None else "Kamera nav pieejama")
+        kamerasStatuss.config(text="Nav datu")
         return None
 
     ret, attels = kamera.read()
@@ -43,50 +49,50 @@ def noteiktKlatbutni(kamerasAttels, kamerasStatuss):
         print("Neizdevas nolasit attelu")
         return None
 
-    #iegust attela augstumu un platumu pikselos
+    # Iegūst attēla augstumu un platumu pikseļos.
     augstums, platums = attels.shape[:2]
 
 
-    #sagatavo attelu neironu tikla ievadei
-    #maina izmeru uz 300x300 un normalize pikselu vertibas
-    blob = cv2.dnn.blobFromImage(   #blob ir neironu tiklam sagatvots attels daudzdimensiju skaitlu masiva forma
+    # Sagatavo attēlu neironu tīklam kā daudzdimensiju skaitļu masīvu.
+    # Maina attēla izmēru uz 300 × 300 pikseļiem un normalizē pikseļu vērtības.
+    blob = cv2.dnn.blobFromImage(
         attels,
         0.007843,
         (300, 300),
         (127.5, 127.5, 127.5)
     )
 
-    #padod apstradato attelu neironu tiklam
+    # Apstrādāto attēlu nodod neironu tīklam.
     net.setInput(blob)
-    #izpilda objektu atpazisanu un iegust rezultatus
+    # Veic objektu atpazīšanu un iegūst rezultātus.
     detections = net.forward()
 
 
-    #sakotneji pienem, ka cilveks nav konstatets
+    # Sākotnēji pieņem, ka cilvēks nav konstatēts.
     cilveks = False
 
-    #cikla parbauda visus modela atrastos objektus
+    # Pārbauda katru modeļa atrasto objektu.
     for i in range(detections.shape[2]):
 
-        #objekta atpazisanas ticamibas vertiba
+        # Objekta atpazīšanas ticamība
         confidence = detections[0, 0, i, 2]
-        #atpazita objekta klases numurs
+        # Atpazītā objekta klases numurs
         klase = int(detections[0, 0, i, 1])
 
 
-        # 15 ir cilveka klase MobileNet-SSD modeli
-        #parbauda, vai sasniegts noteiktais ticamibas slieksnis
+        # Šajā MobileNet-SSD modelī klasei “cilvēks” atbilst numurs 15.
+        # Pārbauda, vai atpazīšanas ticamība sasniedz noteikto slieksni.
         if klase == 15 and confidence >= CONFIDENCE:
 
             cilveks = True
 
-            #relativas koordinatas parveido attela pikselos
+            # Relatīvās koordinātas pārrēķina attēla pikseļos.
             x1 = int(detections[0, 0, i, 3] * platums)
             y1 = int(detections[0, 0, i, 4] * augstums)
             x2 = int(detections[0, 0, i, 5] * platums)
             y2 = int(detections[0, 0, i, 6] * augstums)
 
-            #uzzime zalu taisnsturi ap atpazito cilveku
+            # Ap atpazīto cilvēku uzzīmē zaļu taisnstūri.
             cv2.rectangle(
                 attels,
                 (x1, y1),
@@ -94,7 +100,7 @@ def noteiktKlatbutni(kamerasAttels, kamerasStatuss):
                 (0, 255, 0),
                 2
             )
-            #attelo cilveka atpazisanas ticamibu procentos
+            # Cilvēka atpazīšanas ticamību parāda procentos.
             cv2.putText(
                 attels,
                 f"Person: {confidence * 100:.1f}%",
@@ -105,19 +111,23 @@ def noteiktKlatbutni(kamerasAttels, kamerasStatuss):
                 2
             )
 
-    # Kameras attēla attēlošana GUI
-    #parveido openCV BGR krasu formatu uz RGB
-    rgbAttels = cv2.cvtColor(
-        attels, cv2.COLOR_BGR2RGB
-    )
+    if SHOW_CAMERA:
+        # Kameras attēls grafiskajā saskarnē
+        # OpenCV izmantoto BGR krāsu secību maina uz RGB.
+        rgbAttels = cv2.cvtColor(
+            attels, cv2.COLOR_BGR2RGB
+        )
 
-    bilde = Image.fromarray(rgbAttels)
-    bilde = bilde.resize((640, 480))
+        bilde = Image.fromarray(rgbAttels)
+        bilde = bilde.resize((640, 480))
 
-    foto = ImageTk.PhotoImage(bilde)
+        foto = ImageTk.PhotoImage(bilde)
 
-    kamerasAttels.config(image=foto, text="")
-    kamerasAttels.image = foto
+        kamerasAttels.config(image=foto, text="")
+        # Saglabā atsauci, lai pēc funkcijas beigām attēls nepazustu no loga.
+        kamerasAttels.image = foto
+    else:
+        kamerasAttels.config(image="", text="Kameras attēls paslēpts")
 
     # Kameras statuss
     if cilveks:

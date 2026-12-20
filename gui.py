@@ -9,7 +9,10 @@ SECONDARY = '#A9A1BF'
 ACCENT = '#C4B5FD'
 
 def izveidotGUI(macibuIlgums, pauzesIlgums, saktMacities, saktPauzi, apturetSesiju, saglabatGUIIestatijumus, atjaunotGrafiku, aizvertProgrammu,pauzetTurpinat):
+    # Izveido objektu grafiskās saskarnes elementu glabāšanai.
     g=SimpleNamespace()
+    # Izveido Tkinter galveno logu un saglabā atsauci uz to
+    # gan objektā g, gan mainīgajā logs.
     g.logs=logs=tk.Tk()
     logs.title('Viedais mācību asistents')
     logs.geometry('850x790')
@@ -30,6 +33,7 @@ def izveidotGUI(macibuIlgums, pauzesIlgums, saktMacities, saktPauzi, apturetSesi
         background=[('active', '#433B59')],
         foreground=[('active', '#C4B5FD')]
     )
+    # Ar **kw var nodot papildu nosauktos argumentus.
     def label(parent,text='',size=11,color=TEXT,bg=PANEL,bold=False,**kw):
         return tk.Label(parent,text=text,font=('Arial',size,'bold' if bold else 'normal'),fg=color,bg=bg,**kw)
     def card(parent):
@@ -76,7 +80,7 @@ def izveidotGUI(macibuIlgums, pauzesIlgums, saktMacities, saktPauzi, apturetSesi
     g.kamerasAttels=tk.Label(cam,bg='#100E19',fg=TEXT,text='Gaida kameras attēlu...'); g.kamerasAttels.pack(pady=18)
     g.kamerasStatuss=label(cam,'Kamera tiek inicializēta',13); g.kamerasStatuss.pack()
     label(cam,'MobileNet-SSD',10,SECONDARY).pack(pady=8)
-    # Kompakta statistika: kopsavilkums, grafiks, tabula un sesijas.
+    # Statistikas kopsavilkums, grafiks, tabula un sesijas
     summary=card(statistikaTab); summary.pack(fill='x',padx=10,pady=(10,5))
     g.statVidejaKvalitate=label(summary,'Vidējā vides kvalitāte: —',13,bold=True); g.statVidejaKvalitate.pack(side='left')
     g.statMerijumuSkaits=label(summary,'Mērījumu skaits: 0',11,SECONDARY); g.statMerijumuSkaits.pack(side='right')

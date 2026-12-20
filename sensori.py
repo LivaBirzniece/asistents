@@ -8,7 +8,7 @@ if not TEST_MODE:
     import spidev
 
 
-    #izmanto atsevisku programmaturas spi kopni otra adc parveidotaja vadibai
+    # Otrā ADC vadībai izmanto atsevišķu programmatūras SPI kopni.
     if SOFTWARE_SPI:
         from gpiozero import MCP3008
 
@@ -21,21 +21,27 @@ if not TEST_MODE:
         )
 
 # ==========================================
-# MCP3008 ADC
+# Analogciparu pārveidotājs MCP3008
 # ==========================================
 
 def read_analog_signal(channel, device=0):
     spi = spidev.SpiDev()
+    # Atver SPI kopni un pēc CS numura izvēlas ADC.
     spi.open(0, device)
+    # SPI takts frekvenci iestata uz 1 MHz.
     spi.max_speed_hz = 1000000
 
     try:
-        #izveido adc komandu, noradot nolasamo kanalu
+        # Izveido ADC komandu izvēlētā kanāla nolasīšanai.
+        # Pirmais baits (1) satur sākuma bitu.
+        # Izteiksme 8 + channel izvēlas vienpolāro ieeju un kanālu.
+        # Operators << 4 pārbīda bitus par četrām pozīcijām pa kreisi.
         cmd = [1, (8 + channel) << 4, 0]
-        #nosuta komandu adc un sanem atbildi
+        # Nosūta komandu ADC un saņem atbildi.
         response = spi.xfer2(cmd)
 
-        #apvieno sanemtos bitus 10 bitu vertiba (0-1023)
+        # Saņemtos bitus apvieno 10 bitu vērtībā (0–1023).
+        # Operācija & 3 atlasa otrā baita divus jaunākos bitus.
         adc_out = ((response[1] & 3) << 8) + response[2]
 
         return adc_out
@@ -50,7 +56,8 @@ def nolasitGaismu():
     
     adc = read_analog_signal(GAISMA)
 
-    #apgriez adc vertibu un parveido procentos
+    # Apvērš ADC skalu un rezultātu izsaka procentos.
+    # Lielākā iespējamā 10 bitu ADC vērtība ir 1023.
     gaisma = (1023 - adc) * 100 / 1023
 
     return round(gaisma, 1)
@@ -58,7 +65,7 @@ def nolasitGaismu():
 
 # Analogais skaņas sensors
 
-#nosaka signala amplitudu pec lielakas un mazakas nolasitas vertibas starpibas
+# Aprēķina starpību starp lielāko un mazāko nolasīto signāla vērtību.
 def nolasitSkanu():
     if TEST_MODE:
         return random.randint(10, 80)
@@ -73,6 +80,7 @@ def nolasitSkanu():
     sakums = time.monotonic()
 
     try:
+        # Signāla galējās vērtības meklē 50 ms ilgā intervālā.
         while time.monotonic() - sakums < 0.05:
 
             cmd = [1, (8 + SKANA) << 4, 0]
@@ -117,7 +125,7 @@ def nolasitTemperaturu():
     if pretestiba <= 0:
         return None
 
-    # Temperatūras aprēķins Kelvinos ar beta vienadojumu
+    # Temperatūras aprēķins kelvinos, izmantojot beta vienādojumu
     kelvini = 1 / (
         1 / NTC_T0
         + math.log(pretestiba / NTC_R0) / NTC_BETA
@@ -141,7 +149,7 @@ def drosiNolasitSensoru(funkcija, nosaukums):
         return None
     
 # Visu sensoru datu nolasīšana
-def nolasitSensorus(klatbutne=None):  #klatbutne=none ir lai varetu izsaukt funkciju ari ja cilveka klatbutne nav pieejama
+def nolasitSensorus(klatbutne=None):  # Ja nav datu par klātbūtni, argumentu var izlaist.
 
     return {
         "temperatura": drosiNolasitSensoru(

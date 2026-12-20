@@ -21,7 +21,7 @@ def inicializetVadibu():
     # Atsevišķā poga
     GPIO.setup(BUTTON, GPIO.IN, pull_up_down=GPIO.PUD_UP)
 
-    # Rotary encoder
+    # Rotācijas enkoders
     encoder = RotaryEncoder(
         a=ENCODER_CLK,
         b=ENCODER_DT,
@@ -30,12 +30,11 @@ def inicializetVadibu():
 
     ieprieksejieSoli = encoder.steps
 
-    # Rotary encoder poga
+    # Rotācijas enkodera poga
     GPIO.setup(ENCODER_SW, GPIO.IN, pull_up_down=GPIO.PUD_UP)
 
     # Pieskāriena sensors
     GPIO.setup(TOUCH, GPIO.IN)
-    ieprieksejaisCLK = GPIO.input(ENCODER_CLK)
 
 def nolasitTouch():
     if TEST_MODE:
@@ -51,7 +50,7 @@ def nolasitPogu():
     return GPIO.input(BUTTON) == GPIO.LOW
 
 
-# Rotary encoder pagriešanas noteikšana
+# Rotācijas enkodera pagrieziena noteikšana
 def nolasitRotaciju():
     global ieprieksejieSoli
 
@@ -60,6 +59,7 @@ def nolasitRotaciju():
 
     pasreizejieSoli = encoder.steps
 
+    # Katrā izsaukumā apstrādā vienu soli, pat ja enkoders pagriezts par vairākiem.
     if pasreizejieSoli > ieprieksejieSoli:
         ieprieksejieSoli += 1
         return 1
@@ -70,7 +70,7 @@ def nolasitRotaciju():
 
     return 0
 
-# Rotary encoder pogas nolasīšana
+# Rotācijas enkodera pogas stāvokļa nolasīšana
 def nolasitEncoderPogu():
     if TEST_MODE:
         return False

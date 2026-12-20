@@ -65,6 +65,7 @@ def inicializetDatubazi():
                 problema VARCHAR(100)
             )
         """)
+        # INSERT IGNORE saglabā esošos iestatījumus, ja ieraksts jau pastāv.
         cursor.execute("""
             INSERT IGNORE INTO iestatijumi (
                 id,
@@ -96,7 +97,7 @@ def inicializetDatubazi():
             db.close()
 
 
-# Sensoru datu nosūtīšana
+# Sensoru datu saglabāšana datubāzē
 def saglabatMerijumu(dati, kvalitate, datuKvalitate):
 
     if not DB_ENABLED:
@@ -146,7 +147,7 @@ def saglabatMerijumu(dati, kvalitate, datuKvalitate):
         if db is not None:
             db.close()
 
-# Iestatījumu nosūtīšana uz datubāzi
+# Iestatījumu saglabāšana datubāzē
 def saglabatIestatijumus(
     macibuIlgums,
     pauzesIlgums,
@@ -165,6 +166,7 @@ def saglabatIestatijumus(
         db = savienoties()
         cursor = db.cursor()
 
+        # Ja ieraksts ar ID 1 jau pastāv, atjaunina tā vērtības.
         cursor.execute("""
             INSERT INTO iestatijumi (
                 id,
@@ -191,18 +193,18 @@ def saglabatIestatijumus(
         ))
 
         db.commit()
-
+        return True
     except Exception as e:
 
         print("Iestatījumu saglabāšanas kļūda:", e)
-
+        return False
     finally:
 
         if db is not None:
             db.close()
 
 
-# Iestatījumu saņemšana no datubāzes
+# Iestatījumu nolasīšana no datubāzes
 def nolasitIestatijumus():
 
     if not DB_ENABLED:
@@ -264,7 +266,7 @@ def saglabatBridinajumu(problema):
         if db is not None:
             db.close()
 
-#----remote.py
+# Datubāzes funkcijas attālinātajai saskarnei (remote.py)
 def nolasitPedejoMerijumu():
 
     if not DB_ENABLED:
@@ -318,6 +320,7 @@ def mainitIlgumus(macibuIlgums, pauzesIlgums):
             pauzesIlgums
         ))
 
+        # Arī nemainītas vērtības var dot nulli, tāpēc pārbauda, vai ieraksts pastāv.
         if cursor.rowcount == 0:
 
             cursor.execute("""
@@ -415,6 +418,7 @@ def nolasitVesturi(limits=60):
 
         dati = cursor.fetchall()
 
+        # Jaunākos mērījumus apgriež pretējā secībā, lai grafiks sāktos ar vecāko.
         return dati[::-1]
 
     except Exception as e:

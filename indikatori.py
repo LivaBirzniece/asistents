@@ -2,6 +2,7 @@ from config import *
 import threading
 import time
 
+# Bloķēšanas mehānisms neļauj vairākiem pavedieniem vienlaikus atskaņot skaņu.
 buzzerLock = threading.Lock()
 
 if not TEST_MODE:
@@ -16,7 +17,7 @@ pazinojumsAktivs = False
 def inicializetIndikatorus():
     if TEST_MODE:
         return
-    
+    # GPIO kontaktus numurē pēc BCM shēmas.
     GPIO.setmode(GPIO.BCM)
 
     GPIO.setup(
@@ -59,7 +60,11 @@ def vaditLED(kvalitate):
 def skanasSignals(logs):
 
     if TEST_MODE:
-        import winsound
+        try:
+            import winsound
+        except ImportError:
+            logs.bell()
+            return
 
         threading.Thread(
             target=winsound.Beep,
@@ -69,6 +74,8 @@ def skanasSignals(logs):
 
         return
 
+    # Mēģina iegūt slēdzeni bez gaidīšanas.
+    # Ja signāls jau skan, funkcija beidz darbu.
     if not buzzerLock.acquire(blocking=False):
         return
 
@@ -80,6 +87,7 @@ def skanasSignals(logs):
 
         try:
             if BUZZER_PASSIVE:
+                # Pasīvajam skaņas devējam ģenerē PWM signālu.
                 pwm = GPIO.PWM(BUZZER, BUZZER_FREQUENCY)
                 pwm.start(50)
             else:
@@ -94,8 +102,13 @@ def skanasSignals(logs):
 
                 GPIO.output(BUZZER, izslegts)
             finally:
+                # Atbrīvo slēdzeni, lai varētu atskaņot
+                # nākamo skaņas signālu.
                 buzzerLock.release()
 
+    # Skaņu atskaņo atsevišķā pavedienā, lai neaizkavētu
+    # grafiskās saskarnes un taimera darbību.
+    # Parametrs daemon ļauj programmai beigt darbu, negaidot šo pavedienu.
     threading.Thread(
         target=atskanot,
         daemon=True
@@ -179,7 +192,7 @@ def raditTM1637(atlikusaisLaiks):
     if TEST_MODE:
         return
 
-    atlikusaisLaiks = max(0, min(5999, atlikusaisLaiks)) #5999 - nelauj parsniegt 5999 sekundes
+    atlikusaisLaiks = max(0, min(5999, atlikusaisLaiks))  # Displejā var parādīt līdz 99 minūtēm un 59 sekundēm.
 
     minutes = atlikusaisLaiks // 60
     sekundes = atlikusaisLaiks % 60

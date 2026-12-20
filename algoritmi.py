@@ -37,7 +37,7 @@ def analizetVidi(dati):
     return round(kvalitate), ieteikumi
 
 # Datu izlīdzināšanas algoritms
-# samazina straujas sensoru vertibu svarstibas, izmantojot ieprieksejo un jaunako merijumu
+# Iepriekšējo un jaunāko mērījumu izmanto, lai mazinātu krasas vērtību svārstības.
 def izlidzinasana(a, b, delta=0.5):
 
     if a is None:
@@ -46,18 +46,20 @@ def izlidzinasana(a, b, delta=0.5):
     if b is None:
         return a
 
+    # Jo lielāka ir delta, jo lielāks svars ir iepriekšējai vērtībai a.
     c = b - (b - a) * delta
 
     return c
 
-# Izejas signāla izstrāde pēc uzkrātām vērtībām
+# Izejas signāla noteikšana pēc uzkrātajiem mērījumiem
 def slidosaisVidejais(masivs, vertiba, n=5):
 
     if vertiba is None:
         return None
 
+    # Sarakstam pievieno jaunāko mērījumu.
     masivs.append(vertiba)
-
+    # Ja saraksts pārsniedz atļauto garumu, izņem vecāko mērījumu.
     if len(masivs) > n:
         masivs.pop(0)
 
@@ -94,7 +96,7 @@ def noteiktKritiskosApstaklus(dati):
 
     return problemas
 
-#----- algoritms nederigam vertibam
+# Nederīgu mērījumu apstrāde
 # Pēdējās derīgās sensoru vērtības
 pedejasDerigasVertibas = {}
 
@@ -117,20 +119,25 @@ def validetSensoruDatus(dati):
     for sensors, robezas in sensoruRobežas.items():
 
         vertiba = dati.get(sensors)
+        # No korteža iegūst minimālo un maksimālo pieļaujamo vērtību.
         minimums, maksimums = robezas
 
         try:
+            # Noraida True un False, jo Python tās var interpretēt kā skaitļus.
             if isinstance(vertiba, bool):
                 raise ValueError
 
-            vertiba = float(vertiba) #=megina skaitli parveidot par skaitli
+            vertiba = float(vertiba)  # Mēģina vērtību pārvērst par skaitli.
 
+            # Noraida bezgalīgas vērtības un NaN.
             if not math.isfinite(vertiba):
                 raise ValueError
 
             if not minimums <= vertiba <= maksimums:
                 raise ValueError
 
+            # Saglabā pēdējo derīgo vērtību un atiestata secīgo
+            # nederīgo mērījumu skaitītāju.
             pedejasDerigasVertibas[sensors] = vertiba
             nederigieMerijumi[sensors] = 0
 
@@ -142,7 +149,7 @@ def validetSensoruDatus(dati):
             nederigieMerijumi[sensors] = (
                 nederigieMerijumi.get(sensors, 0) + 1
             )
-
+            # Pēdējo derīgo vērtību izmanto ne vairāk kā trīs reizes pēc kārtas.
             if (
                 sensors in pedejasDerigasVertibas
                 and nederigieMerijumi[sensors] <= 3

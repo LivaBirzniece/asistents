@@ -15,7 +15,7 @@ apakssadalas = {
         "Atlikusais laiks",
         "Sakt macities",
         "Sakt pauzi",
-        "Pauzet/Turpinat"
+        "Pauzet/Turpinat",
         "Apturet sesiju",
         "Atpakal"
     ],
@@ -54,8 +54,11 @@ apakssadalas = {
     ]
 }
 
+# Pašreizējais izvēlnes līmenis
 aktivaisLimenis = "Galvena"
+# Izvēlētā elementa pozīcija sarakstā
 izveletaisIndekss = 0
+# Pašlaik atvērtais informācijas skats
 aktivaisSkats = None
 
 # Atgriež pašreizējās izvēlnes elementus
@@ -71,7 +74,6 @@ def raditIzvelni():
     elementi = iegutIzvelni()
 
     pirmaRinda = ">" + elementi[izveletaisIndekss]
-
     if izveletaisIndekss + 1 < len(elementi):
         otraRinda = " " + elementi[izveletaisIndekss + 1]
     else:
@@ -86,6 +88,8 @@ def parvietoties(virziens):
 
     elementi = iegutIzvelni()
 
+    # Pēc pēdējā elementa pāriet uz pirmo.
+    # Virzoties atpakaļ no pirmā elementa, pāriet uz pēdējo.
     izveletaisIndekss = (
         izveletaisIndekss + virziens
     ) % len(elementi)
@@ -122,11 +126,11 @@ def raditSensoruDatus(dati):
 
     elif aktivaisSkats == "Apgaismojums":
         vertiba = dati.get("gaisma")
-        vieniba = ""
+        vieniba = "%"
 
     elif aktivaisSkats == "Troksnis":
         vertiba = dati.get("skana")
-        vieniba = ""
+        vieniba = "%"
 
     elif aktivaisSkats == "Klatbutne":
         vertiba = dati.get("klatbutne")
@@ -308,8 +312,8 @@ def raditStatistiku():
 
     sensoruSkati = {
         "Videja temp.": ("temperatura", " C"),
-        "Videja gaisma": ("gaisma", " ADC"),
-        "Videjais troksnis": ("skana", " ADC")
+        "Videja gaisma": ("gaisma", "%"),
+        "Videjais troksnis": ("skana", "%")
     }
 
     if aktivaisSkats == "Macibu laiks":

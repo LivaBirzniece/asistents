@@ -17,6 +17,7 @@ def atjaunotStatistiku(aktivs, pauze, automatiskaPauze, manualaPauze=False):
     tagad = time.monotonic()
     starpiba = tagad - ieprieksejaisLaiks
 
+    # Pagājušo laiku pieskaita darbībai, kas bija aktīva intervāla sākumā.
     if ieprieksejaisStatuss == "Macibas":
         macibuLaiks += starpiba
 
@@ -66,13 +67,13 @@ def formatetLaiku(sekundes):
     return f"{stundas:02d}:{minutes:02d}:{sekundes:02d}"
 
 # Sensoru datu statistika
-sensoruVesture = {
-    "temperatura": [],
-    "gaisma": [],
-    "skana": []
+# Visam darbības laikam pietiek ar kopsummu, skaitu un galējām vērtībām.
+sensoruKopsavilkumi = {
+    sensors: {"min": float("inf"), "max": float("-inf"), "summa": 0, "skaits": 0}
+    for sensors in ("temperatura", "gaisma", "skana")
 }
-
-kvalitatesMerijumi = []
+kvalitatesSumma = 0
+kvalitatesSkaits = 0
 
 merijumuSkaits = 0
 
@@ -98,11 +99,11 @@ problemuSkaits = {}
 
 def uzkratSensoruDatus(dati, kvalitate, ieteikumi, datuKvalitate):
 
-    global merijumuSkaits
+    global merijumuSkaits, kvalitatesSumma, kvalitatesSkaits
 
     merijumuSkaits += 1
 
-    for sensors in sensoruVesture:
+    for sensors, datiParSensoru in sensoruKopsavilkumi.items():
 
         vertiba = dati.get(sensors)
         statuss = datuKvalitate.get(sensors)
@@ -121,11 +122,15 @@ def uzkratSensoruDatus(dati, kvalitate, ieteikumi, datuKvalitate):
 
         if vertiba is not None:
 
-            sensoruVesture[sensors].append(vertiba)
+            datiParSensoru["min"] = min(datiParSensoru["min"], vertiba)
+            datiParSensoru["max"] = max(datiParSensoru["max"], vertiba)
+            datiParSensoru["summa"] += vertiba
+            datiParSensoru["skaits"] += 1
 
     if kvalitate is not None:
 
-        kvalitatesMerijumi.append(kvalitate)
+        kvalitatesSumma += kvalitate
+        kvalitatesSkaits += 1
 
         for ieteikums in ieteikumi:
 
@@ -135,28 +140,21 @@ def uzkratSensoruDatus(dati, kvalitate, ieteikumi, datuKvalitate):
 
 def iegutSensoruStatistiku(sensors):
 
-    vertibas = sensoruVesture[sensors]
-
-    if not vertibas:
+    dati = sensoruKopsavilkumi[sensors]
+    if not dati["skaits"]:
         return None
 
     return {
-        "min": round(min(vertibas), 1),
-        "max": round(max(vertibas), 1),
-        "videja": round(
-            sum(vertibas) / len(vertibas), 1
-        )
+        "min": round(dati["min"], 1),
+        "max": round(dati["max"], 1),
+        "videja": round(dati["summa"] / dati["skaits"], 1)
     }
 
+
 def iegutVidejoKvalitati():
-
-    if not kvalitatesMerijumi:
+    if not kvalitatesSkaits:
         return None
-
-    return round(
-        sum(kvalitatesMerijumi) /
-        len(kvalitatesMerijumi), 1
-    )
+    return round(kvalitatesSumma / kvalitatesSkaits, 1)
 
 def iegutDatuKvalitati(sensors):
 
@@ -176,7 +174,7 @@ def iegutMerijumuStatistiku(sensors):
     }
 # Grafiku datu vēsture
 grafikuVesture = {
-    "temperatura": deque(maxlen=60),   #deque tiek izmantots lai rinda saglabatos tikai pedejie 60 merijumi
+    "temperatura": deque(maxlen=60),  # Rindā saglabā tikai pēdējos 60 mērījumus.
     "gaisma": deque(maxlen=60),
     "skana": deque(maxlen=60),
     "kvalitate": deque(maxlen=60)

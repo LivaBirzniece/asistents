@@ -2,6 +2,8 @@ from pathlib import Path
 
 TEST_MODE = True
 
+# Ja SOFTWARE_SPI ir True, otrajam ADC izmanto programmatūras SPI.
+# Ja SOFTWARE_SPI ir False, abiem ADC izmanto aparatūras SPI0.
 SOFTWARE_SPI = True
 
 ADC2_CLK = 12
@@ -82,7 +84,7 @@ TAIMERA_SKANA = True
 VIDES_BRIDINAJUMI = True
 BRIDINAJUMU_SKANA = True
 
-# DATUBĀZES IESTATĪJUMI
+# Datubāzes iestatījumi
 
 DB_ENABLED = True
 

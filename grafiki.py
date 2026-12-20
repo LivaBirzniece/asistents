@@ -20,12 +20,13 @@ def zimetGrafiku(canvas, dati, nosaukums):
         font=("Arial", 12, "bold")
     )
 
+    # No visiem vērtību pāriem izveido vienu sarakstu, izlaižot None.
     vertibas = [
         v for paris in dati
         for v in paris
         if v is not None
     ]
-
+    
     if not vertibas:
         canvas.create_text(
             platums / 2,
@@ -38,6 +39,8 @@ def zimetGrafiku(canvas, dati, nosaukums):
     minimums = min(vertibas)
     maksimums = max(vertibas)
 
+    # Ja visas vērtības ir vienādas, paplašina diapazonu,
+    # lai koordinātu aprēķinā izvairītos no dalīšanas ar nulli.
     if minimums == maksimums:
         minimums -= 1
         maksimums += 1
@@ -45,6 +48,8 @@ def zimetGrafiku(canvas, dati, nosaukums):
     # Horizontālās līnijas un vērtības
     for i in range(5):
 
+        # Grafika augstumu sadala četros vienādos intervālos
+        # un uz to robežām uzzīmē piecas horizontālas līnijas.
         y = augsa + (apaksa - augsa) * i / 4
 
         vertiba = maksimums - (
@@ -76,14 +81,21 @@ def zimetGrafiku(canvas, dati, nosaukums):
             vertiba = paris[indekss]
 
             if vertiba is None:
+                # Pārtrauc līniju, lai tā nesavienotu punktus pāri datu iztrūkumam.
                 ieprieksejaisPunkts = None
                 continue
 
+            # Punkta x koordinātu aprēķina pēc tā indeksa,
+            # lai punktus vienmērīgi izvietotu visā grafika platumā.
+            # Funkcija max nodrošina, ka dalītājs ir vismaz 1.
             x = kreisa + (
                 (laba - kreisa) * i /
                 max(1, len(dati) - 1)
             )
 
+            # Vērtību normalizē attiecībā pret diapazona robežām
+            # un pārvērš par punkta y koordinātu.
+            # Uz Canvas virsmas y koordināta pieaug virzienā uz leju.
             y = apaksa - (
                 (vertiba - minimums) /
                 (maksimums - minimums)

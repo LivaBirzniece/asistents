@@ -1,3 +1,5 @@
+import queue
+import threading
 import tkinter as tk
 from tkinter import ttk
 import db
@@ -14,9 +16,48 @@ def formatetVertibu(vertiba, vieniba=""):
     return f"{vertiba:.1f} {vieniba}".strip()
 
 
-def atjaunotDatus():
+uzdevumi = queue.Queue()
+atbildes = queue.Queue()
+gaida = set()
 
-    dati = db.nolasitPedejoMerijumu()
+
+def pieprasit(funkcija, apstradat, *argumenti):
+    # Kamēr gaida atbildi, atkārtotus periodiskos pieprasījumus neuzkrāj.
+    if DB_ENABLED and funkcija not in gaida:
+        gaida.add(funkcija)
+        uzdevumi.put((funkcija, apstradat, argumenti))
+
+
+def dbDarbinieks():
+    while True:
+        funkcija, apstradat, argumenti = uzdevumi.get()
+        try:
+            dati = funkcija(*argumenti)
+        except Exception as kluda:
+            print("Datubāzes kļūda:", kluda)
+            dati = None
+        atbildes.put((funkcija, apstradat, dati))
+        uzdevumi.task_done()
+
+
+def apstradatAtbildes():
+    # Tikai galvenais pavediens drīkst mainīt Tkinter elementus.
+    logs.after(100, apstradatAtbildes)
+    while True:
+        try:
+            funkcija, apstradat, dati = atbildes.get_nowait()
+        except queue.Empty:
+            return
+        gaida.remove(funkcija)
+        apstradat(dati)
+
+
+def atjaunotDatus():
+    pieprasit(db.nolasitPedejoMerijumu, raditMerijumu)
+    logs.after(1000, atjaunotDatus)
+
+
+def raditMerijumu(dati):
 
     if dati is not None:
 
@@ -63,13 +104,11 @@ def atjaunotDatus():
             foreground="red"
         )
 
-    logs.after(1000, atjaunotDatus)
 
 
-def ieladetIestatijumus():
+def raditIestatijumus(dati):
 
-    dati = db.nolasitIestatijumus()
-
+    nosutitPoga.config(state="normal")
     if dati is not None:
 
         macibuIlgums.set(
@@ -101,10 +140,13 @@ def nosutitIestatijumus():
 
         return
 
-    rezultats = db.mainitIlgumus(
-        macibas * 60,
-        pauze * 60
-    )
+    nosutitPoga.config(state="disabled")
+    statusLabel.config(text="Nosūta…", foreground="gray")
+    pieprasit(db.mainitIlgumus, raditRezultatu, macibas * 60, pauze * 60)
+
+
+def raditRezultatu(rezultats):
+    nosutitPoga.config(state="normal")
 
     if rezultats:
 
@@ -126,14 +168,20 @@ vesture = []
 
 def atjaunotGrafiku(event=None):
     nosaukums = grafikaIzvele.get()
+    # Pēc grafika nosaukuma nosaka atbilstošo sensora atslēgu.
     sensors = grafikuVeidi[nosaukums]
+    # Katram mērījumam izveido vērtību pāri.
+    # Pirmā vērtība ir None, jo sākotnējais mērījums nav pieejams.
+    # Otrā vērtība ir datubāzē saglabātais mērījums rinda[sensors].
     dati = [(None, rinda[sensors]) for rinda in vesture]
     grafiki.zimetGrafiku(grafikaCanvas, dati, nosaukums)
 
 
 def atjaunotStatistiku():
-    global vesture
-    dati = db.nolasitStatistiku()
+    pieprasit(db.nolasitStatistiku, raditStatistiku)
+
+
+def raditStatistiku(dati):
     if dati is None:
         statStatusLabel.config(text="Statistika nav pieejama")
         return
@@ -148,7 +196,11 @@ def atjaunotStatistiku():
     statKvalitateLabel.config(text="Vidējā vides kvalitāte: " + (
         f"{kvalitate:.0f}%" if kvalitate is not None else "—"))
     statSkaitsLabel.config(text=f"Mērījumu skaits: {dati['merijumu_skaits']}")
-    jaunieDati = db.nolasitVesturi(60)
+    pieprasit(db.nolasitVesturi, raditVesturi, 60)
+
+
+def raditVesturi(jaunieDati):
+    global vesture
     if jaunieDati is None:
         statStatusLabel.config(text="Neizdevās nolasīt grafika datus")
         return
@@ -290,11 +342,13 @@ ttk.Spinbox(
     width=8
 ).grid(row=1, column=1, padx=15)
 
-ttk.Button(
+nosutitPoga = ttk.Button(
     iestatijumi,
     text="Nosūtīt iestatījumus",
-    command=nosutitIestatijumus
-).grid(row=2, column=0, columnspan=2, pady=10)
+    command=nosutitIestatijumus,
+    state="disabled"
+)
+nosutitPoga.grid(row=2, column=0, columnspan=2, pady=10)
 
 statusLabel = ttk.Label(panelis, text="")
 statusLabel.pack()
@@ -351,7 +405,9 @@ cilnes.bind("<<NotebookTabChanged>>", mainitCilni)
 
 if DB_ENABLED:
 
-    ieladetIestatijumus()
+    threading.Thread(target=dbDarbinieks, daemon=True).start()
+    apstradatAtbildes()
+    pieprasit(db.nolasitIestatijumus, raditIestatijumus)
     atjaunotDatus()
     logs.after(1000, periodiskiAtjaunotStatistiku)
 

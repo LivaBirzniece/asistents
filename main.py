@@ -23,6 +23,7 @@ if not TEST_MODE:
 
 lokalieIestatijumi = iestatijumi.nolasitIestatijumus()
 # Klātbūtnes mainīgie
+# None nozīmē, ka klātbūtne nav zināma, bet False norāda uz prombūtni.
 klatbutne = None
 prombutnesSakums = None
 automatiskaPauze = False
@@ -33,6 +34,7 @@ saglabataisLaiks = 0
 ieprieksejaisTouch = False
 
 # Taimera mainīgie
+# Ja failā trūkst iestatījuma, izmanto noklusējuma vērtību no config.py.
 macibuIlgums = lokalieIestatijumi.get(
     "macibu_ilgums", MACIBU_LAIKS
 )
@@ -42,6 +44,7 @@ pauzesIlgums = lokalieIestatijumi.get(
 
 atlikusaisLaiks = macibuIlgums
 aktivs = False
+# Šis mainīgais atšķir atpūtas sesiju no mācībām. Taimera apturēšanu uzskaita atsevišķi.
 pauze = False
 
 taimeraUzdevums = None
@@ -77,11 +80,11 @@ bridinajumuSkana = lokalieIestatijumi.get(
 )
 
 # Datubāzes uzdevumi
-#datubazes uzdevumu rinda ar ietilpibu 100 uzd
-#lauj db darbibas apstradat atseviska pavediena
+# Rindā var ievietot līdz 100 datubāzes uzdevumiem.
+# Tos apstrādā atsevišķā pavedienā.
 dbUzdevumi = queue.Queue(maxsize=100)
 pedejaisDBMerijums = 0
-#rinda no db sanemto iestatijumu nodosanai galvenajam programmas pavedienam
+# Ar šo rindu galvenajam pavedienam nodod no datubāzes saņemtos iestatījumus.
 dbIestatijumi = queue.Queue()
 dbIestatijumuVersija = 0
 
@@ -95,13 +98,14 @@ def raditPazinojumu(
 ):
     global pazinojumaUzdevums
 
-    #atcel ieprieks ieplanoto pazinojuma aizversanu, lai tas priekslaicigi neaizvertu jauno pazinojumu
+    # Atceļ iepriekš ieplānoto aizvēršanu, lai jaunais paziņojums nepazustu priekšlaicīgi.
     if pazinojumaUzdevums is not None:
         logs.after_cancel(pazinojumaUzdevums)
 
-    #bloke parasto lcd satur atjaunosanu, kamer tiek attelots pazinojums
+    # Kamēr redzams paziņojums, aptur parastā LCD satura atjaunošanu.
     indikatori.pazinojumsAktivs = True
 
+    # Ar piespiedu=True paziņojumu var parādīt arī tad, kad LCD atjaunošana ir bloķēta.
     indikatori.raditLCD(
         pirmaRinda,
         otraRinda,
@@ -115,7 +119,7 @@ def raditPazinojumu(
         indikatori.skanasSignals(logs)
 
 
-    #ieplano pazinojuma aizversanu pec noteikta milisekunzu skaita, noblokejot programmu
+    # Ieplāno paziņojuma aizvēršanu pēc norādītā milisekunžu skaita, nebloķējot programmu.
     pazinojumaUzdevums = logs.after(
         ilgums,
         aizvertPazinojumu
@@ -125,28 +129,28 @@ def pagarinatLaiku():
     global beiguLaiks, atlikusaisLaiks
     global pazinojumaUzdevums
 
-    #nelauj pagarinat laiku, ja sesija nav aktiva vai ir ieslegta manuala vai automatiska pauze
+    # Laiku var pagarināt tikai aktīvai sesijai, kas nav apturēta.
     if not aktivs or automatiskaPauze or manualaPauze:
         return
 
     if beiguLaiks is None:
         return
 
-    #monotonais laiks nav atkarigs no sistemas pulkstena izmainam
+    # Sistēmas pulksteņa izmaiņas neietekmē monotono laika skaitītāju.
     tagad = time.monotonic()
 
-    #aprekina atlikuso laiku un pieskaita papildu 5 minutes
-    #max novers negativu laiku
-    #min ierobezo laiku lidz 99 minutem un 59 sekundem
+    # Atlikušajam laikam pieskaita piecas minūtes.
+    # Funkcija max nepieļauj negatīvu atlikušo laiku.
+    # Funkcija min ierobežo ilgumu līdz 99 minūtēm un 59 sekundēm.
     jaunaisLaiks = min(
         5999,
         max(0, beiguLaiks - tagad) + PAPILDU_LAIKS
     )
 
-    #aprekina jauno sesijas beigu laiku
+    # Aprēķina jauno sesijas beigu laiku.
     beiguLaiks = tagad + jaunaisLaiks
 
-    #noapalo atlikusas sekundes uz augsu
+    # Atlikušo sekunžu skaitu noapaļo uz augšu.
     atlikusaisLaiks = math.ceil(jaunaisLaiks)
 
     if pazinojumaUzdevums is not None:
@@ -172,6 +176,7 @@ def aizvertPazinojumu():
     pazinojumaUzdevums = None
     indikatori.pazinojumsAktivs = False
 
+    # Pēc paziņojuma aizvēršanas atjauno izvēlni vai tajā atvērto skatu.
     if izvelne.aktivaisSkats is None:
         izvelne.raditIzvelni()
 
@@ -208,18 +213,14 @@ def parbauditPogu():
 
     nospiesta = vadiba.nolasitPogu()
 
-    #nosaka jaunu pogas nospiesanas bridi, lai, turot pogu, laiks netiktu pagarinats atkartoti
+    # Reaģē tikai uz nospiešanas brīdi, lai pogas turēšana atkārtoti nepagarinātu sesiju.
     if nospiesta and not ieprieksejaPoga:
         pagarinatLaiku()
 
-    #saglaba pogas stavokli nakamai parbaudei
+    # Saglabā pogas stāvokli nākamajai pārbaudei.
     ieprieksejaPoga = nospiesta
 
-    if nospiesta and not ieprieksejaPoga:
-        print("Nospiesta +5 min poga")
-        pagarinatLaiku()
-
-    #parbauda pogas stavokli ik pec 50ms
+    # Pogas stāvokli pārbauda ik pēc 50 ms.
     logs.after(50, parbauditPogu)
 
 ieprieksejaEncoderPoga = False
@@ -229,16 +230,16 @@ def parbauditTouch():
 
     pieskariens = vadiba.nolasitTouch()
 
-    #reage tikai uz jaunu pieskarienu, nevis nepartrauktu sensoru turesanu
+    # Uz katru pieskārienu reaģē tikai vienreiz.
     if pieskariens and not ieprieksejaisTouch:
 
-        #nelauj parslegt sesiju automatiskas pauzes laika
+        # Automātiskās pauzes laikā sesiju pārslēgt nevar.
         if not automatiskaPauze:
 
-            #ja sesija nav aktiva vai notiek atputa, sak macibu sesiju
+            # Ja sesija nav aktīva vai notiek atpūta, sāk mācību sesiju.
             if not aktivs or pauze:
                 saktMacities()
-            # ja notiek macibas, sak atputas sesiju    
+            # Ja notiek mācības, sāk atpūtas sesiju.
             else:
                 saktPauzi()
 
@@ -251,6 +252,7 @@ def parbauditEncoder():
     global macibuIlgums, pauzesIlgums
     global atlikusaisLaiks
 
+    # Paziņojuma laikā enkoderu nolasa, bet izvēlnes darbības neveic.
     if indikatori.pazinojumsAktivs:
         vadiba.nolasitRotaciju()
         ieprieksejaEncoderPoga = vadiba.nolasitEncoderPogu()
@@ -258,10 +260,10 @@ def parbauditEncoder():
         logs.after(5, parbauditEncoder)
         return
 
-    #nolasa rotadcijas virzienu , 1 - viens virziens, -1 - pretejais, 0-nav kustibas
+    # Vērtības 1 un −1 apzīmē pretējus pagrieziena virzienus, bet 0 nozīmē, ka kustības nav.
     virziens = vadiba.nolasitRotaciju()
 
-    #enkodera darbiba ir atkariga no pasreizejas lcd sadalas
+    # Enkodera darbība ir atkarīga no pašreizējās LCD izvēlnes sadaļas.
     if virziens != 0:
 
         if izvelne.aktivaisSkats is None:
@@ -283,14 +285,15 @@ def parbauditEncoder():
 
     if nospiesta and not ieprieksejaEncoderPoga:
 
+        # Atvērtā skatā pogas nospiešana apstiprina izmaiņas vai aizver skatu.
         if izvelne.aktivaisSkats is not None:
 
             # Iestatījumu saglabāšana
             if izvelne.aktivaisSkats == "Macibu ilgums":
 
-                #parveido izvelne noraditas minutes sekundes
+                # Izvēlnē norādītās minūtes pārvērš sekundēs.
                 macibuIlgums = izvelne.iestatijumaVertiba * 60
-                #atjauno ari grafiskas saskarnes iestatijumus
+                # Atjaunina arī grafiskās saskarnes iestatījumus.
                 guiMacibuIlgums.set(str(macibuIlgums // 60))
 
                 if not aktivs and not automatiskaPauze:
@@ -311,6 +314,7 @@ def parbauditEncoder():
             izvelne.aizvertSkatu()
 
         else:
+            # Izvēlnē tā pati poga atver sadaļu vai izvēlas darbību.
             izvele = izvelne.apstiprinatIzveli()
 
             if izvele is not None:
@@ -383,11 +387,13 @@ def saktMacities():
     automatiskaPauze = False
     prombutnesSakums = None
 
+    # Pirms jaunas sesijas atceļ iepriekšējā taimera nākamo izsaukumu.
     apturetTaimeraUzdevumu()
 
     atlikusaisLaiks = macibuIlgums
     aktivs = True
     pauze = False
+    # No beigu laika katrā atjaunināšanas reizē aprēķina atlikušo laiku.
     beiguLaiks = time.monotonic() + atlikusaisLaiks
 
     statusLabel.config(text="Mācību sesija")
@@ -417,7 +423,7 @@ def saktPauzi():
 def apturetTaimeraUzdevumu():
     global taimeraUzdevums
 
-    #atcel ieplanoto taimera funkcijas izsaukumu, lai neveidotos vairaki paraleli taimera cikli
+    # Atceļ ieplānoto izsaukumu, lai vienlaikus nedarbotos vairāki taimera cikli.
     if taimeraUzdevums is not None:
         logs.after_cancel(taimeraUzdevums)
         taimeraUzdevums = None
@@ -431,11 +437,13 @@ def apturetSesiju():
 
     automatiskaPauze = False
     prombutnesSakums = None
-    global aktivs, atlikusaisLaiks
+    global aktivs, atlikusaisLaiks, pauze
+    pauze = False
 
     apturetTaimeraUzdevumu()
 
     aktivs = False
+    # Pēc sesijas apturēšanas taimerī atkal rāda pilnu mācību ilgumu.
     atlikusaisLaiks = macibuIlgums
 
     statusLabel.config(text="Sesija apturēta")
@@ -449,13 +457,14 @@ def pauzetTurpinat():
     global atlikusaisLaiks, beiguLaiks
     global prombutnesSakums
 
+    # Viena poga gan aptur, gan atsāk laika atskaiti.
     if manualaPauze:
 
         manualaPauze = False
         aktivs = True
         prombutnesSakums = None
 
-        #atsak sesiju, aprekinot jaunu beigu laiku no saglabata atlikusa laika
+        # Atsāk sesiju un no saglabātā atlikušā laika aprēķina jauno beigu laiku.
         beiguLaiks = time.monotonic() + manualaisAtlikums
 
         ui.pauzesPoga.config(text="Pauzēt")
@@ -469,10 +478,11 @@ def pauzetTurpinat():
 
     elif aktivs or automatiskaPauze:
 
-        #ja jau darbojas automatiska pauze, izmanto ieprieks saglabato atlikuso laiku
+        # Ja automātiskā pauze jau ir aktīva, izmanto iepriekš saglabāto atlikušo laiku.
         if automatiskaPauze:
             manualaisAtlikums = saglabataisLaiks
         else:
+            # Saglabā arī sekundes daļu, lai atkārtotas pauzes nepagarinātu sesiju.
             manualaisAtlikums = max(
                 0, beiguLaiks - time.monotonic()
             )
@@ -480,6 +490,7 @@ def pauzetTurpinat():
         if manualaisAtlikums <= 0:
             return
 
+        # Manuālās pauzes laikā kamera nevar automātiski atsākt sesiju.
         manualaPauze = True
         automatiskaPauze = False
         aktivs = True
@@ -505,18 +516,18 @@ def pauzetTurpinat():
     )
 
 def atjaunotTaimeri():
-    global atlikusaisLaiks, aktivs, taimeraUzdevums
+    global atlikusaisLaiks, aktivs, taimeraUzdevums, pauze
 
     taimeraUzdevums = None
 
     if not aktivs or manualaPauze:
         return
 
-    #aprekina atlikuso laiku pec faktiska laika starpibas,
-    #nevis katra funkcijas izsaukuma atnem vienu sekundi
-    #tas samazina taimera nobidi programmas aizkavesanas gadijuma
+    # Atlikušo laiku aprēķina kā starpību starp sesijas beigu laiku
+    # un pašreizējo laiku. Tā samazina taimera nobīdi,
+    # ja funkcijas izsaukums aizkavējas.
     atlikusaisLaiks = max(
-        0, int(beiguLaiks - time.monotonic() + 0.999)
+        0, math.ceil(beiguLaiks - time.monotonic())
     )
 
     minutes = atlikusaisLaiks // 60
@@ -530,8 +541,9 @@ def atjaunotTaimeri():
 
         aktivs = False
 
+        # Pēc atpūtas gaida lietotāja darbību, bet pēc mācībām atpūtu sāk automātiski.
         if pauze:
-
+            pauze = False
             statusLabel.config(text="Pauze pabeigta")
 
             raditPazinojumu(
@@ -556,6 +568,7 @@ def atjaunotTaimeri():
 
         return
 
+    # Saglabā izsaukuma identifikatoru, lai pauzes laikā varētu atcelt atjaunināšanu.
     taimeraUzdevums = logs.after(
         200, atjaunotTaimeri
     )
@@ -596,6 +609,7 @@ def atjaunotLCDTaimeri():
         manualaPauze
     )
 
+    # Pauzēs laiku vienmēr rāda uz TM1637. Aktīvā sesijā to rāda, ja LCD aizņem cits saturs.
     if manualaPauze or automatiskaPauze  or aktivs and (
         izvelne.aktivaisSkats != "Atlikusais laiks"
         or indikatori.pazinojumsAktivs
@@ -605,6 +619,7 @@ def atjaunotLCDTaimeri():
     else:
         indikatori.izslegtTM1637()
 
+    # Reizi sekundē atjauno gan laika uzskaiti, gan displejos redzamos datus.
     logs.after(1000, atjaunotLCDTaimeri)
 
 def parbauditKlatbutni():
@@ -630,11 +645,13 @@ def parbauditKlatbutni():
         )
 
         # Atsāk iepriekš apturēto sesiju
+        # Lietotāja atgriešanās atceļ tikai automātisko pauzi.
         if automatiskaPauze and not manualaPauze:
 
             automatiskaPauze = False
             aktivs = True
 
+            # Pieskaita tikai atlikušo laiku, lai prombūtne nesaīsinātu sesiju.
             beiguLaiks = tagad + saglabataisLaiks
 
             statusLabel.config(
@@ -644,10 +661,12 @@ def parbauditKlatbutni():
             atjaunotTaimeri()
 
     # Cilvēks nav klāt
+    # Prombūtnes ilgumu uzskaita tikai mācību laikā.
     elif klatbutne is False:
 
         if aktivs and not pauze and not manualaPauze:
 
+            # Prombūtni skaita no pirmās pārbaudes, kurā cilvēks nav konstatēts.
             if prombutnesSakums is None:
                 prombutnesSakums = tagad
 
@@ -710,13 +729,13 @@ def parbauditKlatbutni():
 # Sensoru datu izlīdzināšana
 def apstradatDatus(dati):
 
-    #izveido datu kopiju, lai nemainitu sakotnejos datus
+    # Izveido datu kopiju, lai saglabātu sākotnējos datus nemainītus.
     apstradatieDati = dati.copy()
 
     for sensors in ("temperatura",
                     "gaisma", "skana"):
 
-        # iegust jaunako un ieprieksejo izlidzinato merijumu
+        # Iegūst jaunāko mērījumu un iepriekšējo izlīdzināto vērtību.
         jaunais = dati.get(sensors)
         ieprieksejais = izlidzinatieDati.get(sensors)
 
@@ -730,6 +749,7 @@ def apstradatDatus(dati):
             DELTA
         )
 
+        # Nākamajam aprēķinam saglabā vērtību pirms noapaļošanas.
         izlidzinatieDati[sensors] = vertiba
 
         apstradatieDati[sensors] = round(vertiba, 1)
@@ -750,6 +770,7 @@ def atjaunotGrafiku():
         nosaukums
     )
 
+    # Kvalitātes grafikā zilā līnija rāda slīdošo vidējo, tāpēc maina leģendu.
     if sensors == "kvalitate":
         grafikaLegenda.config(
             text="Pelēks: vides vērtējums | "
@@ -824,7 +845,7 @@ def atjaunotVidesStatistiku():
     # Biežākā vides problēma
     if statistika.problemuSkaits:
 
-        #atrod vardnicas atslegu, kurai ir vislielaka vertiba
+        # Atrod vārdnīcas atslēgu, kurai atbilst lielākā vērtība.
         problema = max(
             statistika.problemuSkaits,
             key=statistika.problemuSkaits.get
@@ -848,8 +869,8 @@ def parbauditKritiskosApstaklus(dati):
 
     tagad = time.monotonic()
 
-    # Atiestata skaitītājus problēmām,
-    # kuras vairs nepastāv
+    # Ja problēma vairs nepastāv,
+    # atiestata tās skaitītāju.
     for problema in kritiskoMerijumuSkaits:
 
         if problema not in problemas:
@@ -858,7 +879,7 @@ def parbauditKritiskosApstaklus(dati):
     # Uzskaita secīgos kritiskos mērījumus
     for problema in problemas:
 
-        #ja problema nav vel vardnica, izmanto 0 un palielina tas merijumu skaitu par 1
+        # Ja problēma konstatēta pirmoreiz, skaitīšanu sāk no nulles un pieskaita 1.
 
         kritiskoMerijumuSkaits[problema] = (
             kritiskoMerijumuSkaits.get(problema, 0) + 1
@@ -872,11 +893,13 @@ def parbauditKritiskosApstaklus(dati):
 
         skaits = kritiskoMerijumuSkaits[problema]
 
+        # Brīdina tikai pēc vairākiem secīgiem kritiskiem mērījumiem.
         if skaits < KRITISKIE_MERIJUMI:
             continue
 
         pedejaisLaiks = pedejieBridinajumi.get(problema)
 
+        # Katrai problēmai atkārtota brīdinājuma intervālu skaita atsevišķi.
         if pedejaisLaiks is not None:
 
             if tagad - pedejaisLaiks < BRIDINAJUMA_INTERVALS:
@@ -892,10 +915,11 @@ def parbauditKritiskosApstaklus(dati):
         pedejieBridinajumi[problema] = tagad
 
         statistika.registretBridinajumu(problema)
-        pievienotDBUzdevumu(
-            db.saglabatBridinajumu,
-            problema
-        )
+        if not TEST_MODE:
+            pievienotDBUzdevumu(
+                db.saglabatBridinajumu,
+                problema
+            )
 
         break
 
@@ -904,24 +928,29 @@ def atjaunotDatus():
     global pedejieDati
     global pedejaKvalitate, pedejieIeteikumi
 
-    #nolasa sakotnejos sensoru merijumus
+    # Nolasa sākotnējos sensoru mērījumus.
     sakotnejieDati = sensori.nolasitSensorus(klatbutne)
 
-    #parbauda merijumu derigumu un pieskir statusu
+    # Pārbauda mērījumu derīgumu un piešķir tiem statusu.
     validetieDati, datuKvalitate = (
         algoritmi.validetSensoruDatus(sakotnejieDati)
     )
 
-    #izlidzina merijumu svarstibas
+    # Izlīdzina mērījumu svārstības.
     dati = apstradatDatus(validetieDati)
 
-    #parskata katra sensora nosaukumu un datu statusu
-    #nederigos merijumus neizmanto turpmakajos aprekinos
+    # Pārbauda katra sensora datu statusu.
+    # Nederīgos mērījumus turpmākajos aprēķinos neizmanto.
     for sensors, statuss in datuKvalitate.items():
         if statuss == "nederigs":
             dati[sensors] = None
 
-    parbauditKritiskosApstaklus(dati)
+    # Aizvietots mērījums pārtrauc attiecīgā sensora kritisko mērījumu virkni.
+    parbauditKritiskosApstaklus({
+        sensors: dati[sensors]
+        for sensors, statuss in datuKvalitate.items()
+        if statuss == "derigs"
+    })
 
     pedejieDati = dati
 
@@ -933,13 +962,13 @@ def atjaunotDatus():
     # Sensoru datu nosūtīšana uz datubāzi
     tagad = time.monotonic()
 
-    #saglaba merijumus datubaze tikai pec konfiguracija noteikta laika intervala
-    if DB_ENABLED and (
+    # Mērījumus saglabā tikai pēc iestatītā laika intervāla beigām.
+    if DB_ENABLED and not TEST_MODE and (
         tagad - pedejaisDBMerijums >= DB_INTERVALS
     ):
 
-        #ievieto datubazes darbibu uzdevumu rinda
-        #datu kopijas novers to izmainas pirms saglabasanas
+        # Saglabāšanas uzdevumu ievieto datubāzes uzdevumu rindā.
+        # Datu kopijas saglabā vērtības tādas, kādas tās bija uzdevuma izveides brīdī.
         pievienotDBUzdevumu(
             db.saglabatMerijumu,
             dati.copy(),
@@ -949,6 +978,7 @@ def atjaunotDatus():
 
         pedejaisDBMerijums = tagad
 
+    # Statistikā iekļauj katru mērījumu ciklu neatkarīgi no saglabāšanas biežuma datubāzē.
     statistika.uzkratSensoruDatus(
     dati,
     kvalitate,
@@ -1039,6 +1069,7 @@ def atjaunotDatus():
     
 def aizvertProgrammu():
 
+    # Pirms loga aizvēršanas aptur taimeri un atbrīvo ierīces.
     apturetTaimeraUzdevumu()
 
     kamera.aizvertKameru()
@@ -1066,6 +1097,7 @@ def saglabatGUIIestatijumus():
         macibas = int(guiMacibuIlgums.get())
         pauzes = int(guiPauzesIlgums.get())
 
+        # Abiem ilgumiem piemēro tās pašas robežas, kas LCD izvēlnē.
         if not (1 <= macibas <= 99):
             raise ValueError
 
@@ -1089,11 +1121,6 @@ def saglabatGUIIestatijumus():
                 text=f"{minutes:02d}:{sekundes:02d}"
             )
 
-        iestatijumuStatuss.config(
-            text="Iestatījumi saglabāti!",
-            fg="#4ade80"
-            
-        )
         nosutitDBIestatijumus()
     except ValueError:
 
@@ -1108,15 +1135,18 @@ def datubazesDarbinieks():
 
     while True:
 
+        # Ja rinda ir tukša, nākamo uzdevumu gaida tikai datubāzes pavediens.
         funkcija, argumenti = dbUzdevumi.get()
 
         try:
+            # Zvaigznīte izvērš rindā saglabātos argumentus atsevišķos funkcijas argumentos.
             funkcija(*argumenti)
 
         except Exception as e:
             print("Datubāzes kļūda:", e)
 
         finally:
+            # Arī kļūdas gadījumā atzīmē, ka uzdevuma apstrāde ir beigusies.
             dbUzdevumi.task_done()
 
 
@@ -1126,13 +1156,14 @@ def pievienotDBUzdevumu(funkcija, *argumenti):
         return
 
     try:
+        # Ja rinda ir pilna, uzdevumu izlaiž, lai saskarnei nebūtu jāgaida.
         dbUzdevumi.put_nowait(
             (funkcija, argumenti)
         )
-
+        return True
     except queue.Full:
         print("Datubāzes uzdevumu rinda pilna!")
-
+        return False
 
 def inicializetDBPavedienu():
 
@@ -1146,7 +1177,7 @@ def inicializetDBPavedienu():
 
 def saglabatLokalosIestatijumus():
 
-    iestatijumi.saglabatIestatijumus(
+    return iestatijumi.saglabatIestatijumus(
         macibuIlgums,
         pauzesIlgums,
         taimeraSkana,
@@ -1158,21 +1189,36 @@ def nosutitDBIestatijumus():
 
     global dbIestatijumuVersija
 
-    saglabatLokalosIestatijumus()
-
-    if not DB_ENABLED:
+    # Iestatījumus saglabā lokāli arī tad, ja datubāze ir atspējota.
+    if not saglabatLokalosIestatijumus():
+        iestatijumuStatuss.config(text="Neizdevās saglabāt failā!", fg="#ef4444")
         return
-    
-    dbIestatijumuVersija += 1
 
-    pievienotDBUzdevumu(
-        db.saglabatIestatijumus,
+    dbIestatijumuVersija += 1
+    if not DB_ENABLED:
+        iestatijumuStatuss.config(text="Saglabāts lokāli.", fg="#4ade80")
+        return
+
+    pievienots = pievienotDBUzdevumu(
+        saglabatDBVersiju,
+        dbIestatijumuVersija,
         macibuIlgums,
         pauzesIlgums,
         taimeraSkana,
         videsBridinajumi,
         bridinajumuSkana
     )
+    iestatijumuStatuss.config(
+        text="Saglabāts lokāli. Nosūta…" if pievienots else "Saglabāts tikai lokāli. Rinda pilna!",
+        fg="#94a3b8" if pievienots else "#ef4444"
+    )
+
+
+def saglabatDBVersiju(versija, *argumenti):
+    # Saglabāšanas rezultātu saskarne saņem tajā pašā rindā kā iestatījumus.
+    izdevas = db.saglabatIestatijumus(*argumenti)
+    dbIestatijumi.put((versija, izdevas))
+
 
 def sanemtDBIestatijumus(versija):
 
@@ -1208,11 +1254,20 @@ def pielietotDBIestatijumus():
     if not DB_ENABLED:
         return
 
+    # Rindu nolasa galvenajā pavedienā, jo tas pārvalda saskarnes elementus.
     while not dbIestatijumi.empty():
 
         versija, dati = dbIestatijumi.get_nowait()
 
+        # Izlaiž atbildi, ja pēc pieprasījuma vietējie iestatījumi ir mainīti.
         if versija != dbIestatijumuVersija:
+            continue
+
+        if isinstance(dati, bool):
+            iestatijumuStatuss.config(
+                text="Iestatījumi saglabāti!" if dati else "Saglabāts tikai lokāli. Datubāzes kļūda!",
+                fg="#4ade80" if dati else "#ef4444"
+            )
             continue
 
         try:
@@ -1225,6 +1280,7 @@ def pielietotDBIestatijumus():
                 dati["pauzes_ilgums"]
             )
 
+            # Datubāzē ilgumu glabā sekundēs, bet izvēlnē pieļauj 1–99 minūtes.
             if not (
                 60 <= jaunaisMacibuIlgums <= 5940
                 and
@@ -1248,6 +1304,7 @@ def pielietotDBIestatijumus():
                 bridinajumuSkana
             )
 
+            # Ja nekas nav mainījies, izlaiž saskarnes atjaunošanu un faila pārrakstīšanu.
             if jaunieIestatijumi == pasreizejieIestatijumi:
                 continue
 
@@ -1277,14 +1334,12 @@ def pielietotDBIestatijumus():
                 bridinajumuSkana
             )
 
-            saglabatLokalosIestatijumus()
+            if not saglabatLokalosIestatijumus():
+                iestatijumuStatuss.config(text="Neizdevās saglabāt failā!", fg="#ef4444")
 
             if not aktivs and not automatiskaPauze:
 
-                atlikusaisLaiks = (
-                    pauzesIlgums if pauze
-                    else macibuIlgums
-                )
+                atlikusaisLaiks = macibuIlgums
 
                 minutes = atlikusaisLaiks // 60
                 sekundes = atlikusaisLaiks % 60
@@ -1300,7 +1355,8 @@ def pielietotDBIestatijumus():
             print("Nederīgi DB iestatījumi:", e)
 
     logs.after(500, pielietotDBIestatijumus)
-# GRAFISKĀ SASKARNE
+# Grafiskā saskarne
+# Saskarnei nodod funkcijas, kuras izsauks, kad lietotājs veiks attiecīgo darbību.
 ui = gui.izveidotGUI(
     macibuIlgums, pauzesIlgums, saktMacities, saktPauzi,
     apturetSesiju, saglabatGUIIestatijumus, atjaunotGrafiku, aizvertProgrammu, pauzetTurpinat
@@ -1350,6 +1406,7 @@ vadiba.inicializetVadibu()
 indikatori.inicializetLCD()
 indikatori.inicializetTM1637()
 inicializetDBPavedienu()
+# Atsevišķi ieplāno iestatījumu pieprasīšanu un saņemto datu apstrādi.
 parbauditDBIestatijumus()
 pielietotDBIestatijumus()
 
@@ -1357,6 +1414,7 @@ pielietotDBIestatijumus()
 izvelne.raditIzvelni()
 
 # Automātiskās funkcijas
+# Katru pārbaudi sāk vienreiz. Nākamo izsaukumu tā ieplāno ar logs.after.
 atjaunotDatus()
 parbauditKlatbutni()
 parbauditPogu()
@@ -1364,4 +1422,5 @@ parbauditEncoder()
 atjaunotLCDTaimeri()
 parbauditTouch()
 
+# Tkinter apstrādā lietotāja darbības un izpilda ieplānotos izsaukumus.
 logs.mainloop()
